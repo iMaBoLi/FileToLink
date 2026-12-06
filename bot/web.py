@@ -13,10 +13,10 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
 from bot.config import BOT_TOKEN, MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, STORAGE_DIR, get_base_url
-from bot.storage import add_file, count_user_files, get_file, get_setting, increment_download, find_file_by_sha256, set_file_sha256, try_increment_download, set_file_metadata
+from bot.storage import add_file, count_user_files, get_file, get_setting, increment_download, find_file_by_sha256, set_file_sha256, try_increment_download, set_file_metadata, file_path, upsert_user_profile, list_user_files, get_user_dashboard_stats, delete_file, rename_file
 from bot.metadata import extract_metadata
 from bot.advanced import (account_can_upload, can_download, ensure_account, is_blocked,
-    log_activity, rate_limit, set_file_options, verify_file_password, reward_referral_on_first_upload)
+    log_activity, rate_limit, set_file_options, verify_file_password, reward_referral_on_first_upload, validate_file_password, update_file_settings)
 from datetime import datetime, timedelta, timezone
 
 web = FastAPI(title="FileToLink", docs_url=None, redoc_url=None)
@@ -52,6 +52,9 @@ def _telegram_user(init_data: str) -> int:
         user_id = int(user["id"])
         if user_id <= 0:
             raise ValueError("invalid user")
+        upsert_user_profile(user_id, user.get("username", ""), user.get("first_name", ""),
+                            user.get("last_name", ""), user.get("language_code", ""),
+                            user.get("is_premium", False))
         return user_id
     except (ValueError, KeyError, TypeError, json.JSONDecodeError):
         raise HTTPException(status_code=401, detail="Telegram authentication failed.")
@@ -92,7 +95,7 @@ async def miniapp_upload(
     if allowed != "*" and extension not in {item for item in allowed.split(",") if item}:
         raise HTTPException(status_code=415, detail="This file format is not allowed.")
     token = secrets.token_urlsafe(18)
-    destination = STORAGE_DIR / token
+    destination = file_path(token, filename, create=True)
     size = 0
     try:
         STORAGE_DIR.mkdir(parents=True, exist_ok=True)
@@ -113,14 +116,14 @@ async def miniapp_upload(
                 digest_state.update(block)
         digest = digest_state.hexdigest()
         duplicate_token = find_file_by_sha256(digest)
-        if duplicate_token and (STORAGE_DIR / duplicate_token).is_file():
+        if duplicate_token and file_path(duplicate_token).is_file():
             destination.unlink(missing_ok=True)
             try:
                 import os
-                os.link(STORAGE_DIR / duplicate_token, destination)
+                os.link(file_path(duplicate_token), destination)
             except OSError:
                 import shutil
-                shutil.copy2(STORAGE_DIR / duplicate_token, destination)
+                shutil.copy2(file_path(duplicate_token), destination)
         add_file(token, owner_id, filename, size, file.content_type)
         set_file_sha256(token, digest)
         set_file_metadata(token, extract_metadata(destination, filename))
@@ -144,7 +147,7 @@ async def download_file(token: str, requested_name: str):
     if not re.fullmatch(r"[A-Za-z0-9_-]{10,80}", token):
         raise HTTPException(status_code=404, detail="File not found")
     record = get_file(token)
-    path = STORAGE_DIR / token
+    path = file_path(token, record['filename']) if record else STORAGE_DIR / token
     if not record or not path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
     if not can_download(record):
