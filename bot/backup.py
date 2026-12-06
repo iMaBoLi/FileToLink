@@ -38,13 +38,12 @@ def run_backup():
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(database_dump, arcname="database/" + database_dump.name)
             tar.add(temp / "backup-metadata.json", arcname="backup-metadata.json")
-            for item in STORAGE_DIR.iterdir():
-                if item.resolve() in {database_dump.resolve(), archive.resolve(), (temp / "backup-metadata.json").resolve()}:
+            for item in STORAGE_DIR.rglob("*"):
+                if not item.is_file() or item.is_symlink():
                     continue
                 if item.name in {"filetolink.sqlite3", "filetolink.sqlite3-wal", "filetolink.sqlite3-shm"}:
                     continue
-                if item.is_file() and not item.is_symlink():
-                    tar.add(item, arcname="files/" + item.name, recursive=False)
+                tar.add(item, arcname="storage/" + str(item.relative_to(STORAGE_DIR)), recursive=False)
         import boto3
         region = os.getenv("AWS_REGION") or os.getenv("BACKUP_S3_REGION") or None
         endpoint = os.getenv("S3_ENDPOINT_URL") or None
