@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse
 import uvicorn
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-BASE_URL = os.getenv("BASE_URL", "").rstrip("/")
+BASE_URL = os.getenv("BASE_URL", "").rstrip("/")\nif not BASE_URL:\n    railway_domain = os.getenv("RAILWAY_PUBLIC_DOMAIN", "").strip()\n    if railway_domain:\n        BASE_URL = f"https://{railway_domain}"
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8000"))
 STORAGE_DIR = Path(os.getenv("STORAGE_DIR", "./storage"))
