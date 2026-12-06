@@ -319,3 +319,12 @@ def create_subscription_request_with_coupon(user_id, username, full_name, coupon
             )
         return {"ok": True, "request_id": request_id, "coupon_code": code,
                 "discount_percent": discount}
+
+
+def list_backup_runs(limit=10):
+    with _connect() as db:
+        rows = db.execute(
+            "SELECT id,status,details,created_at FROM backup_runs ORDER BY id DESC LIMIT ?",
+            (max(1, min(int(limit), 50)),)
+        ).fetchall()
+        return [dict(row) for row in rows]
