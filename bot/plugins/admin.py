@@ -418,4 +418,4 @@ async def activity_command(message: Message):
         lines.append(t(message.from_user.id, "activity_item",
                        id=row["id"], user_id=row["user_id"], action=row["action"],
                        details=row["details"][:120], created=row["created_at"]))
-    await message.answer("\\n".join(lines))
+    await message.answer("\n".join(lines))
