@@ -1,4 +1,5 @@
 import re
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, RedirectResponse
@@ -27,7 +28,7 @@ async def short_download(slug: str):
     record = get_file(token)
     if not record or not (STORAGE_DIR / token).is_file():
         raise HTTPException(status_code=404, detail="File not found")
-    return RedirectResponse(url="/d/" + token + "/" + record["filename"], status_code=307)
+    return RedirectResponse(url="/d/" + token + "/" + quote(record["filename"]), status_code=307)
 @web.get("/d/{token}/{requested_name:path}")
 async def download_file(token: str, requested_name: str):
     if not re.fullmatch(r"[A-Za-z0-9_-]{10,80}", token):
