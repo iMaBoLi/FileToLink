@@ -169,5 +169,6 @@
   "unknown": "Unknown",
   "progress_total": " of {total}",
   "no_username": "Not provided",
-  "zip_named": "➕ ZIP: {name}"
+  "zip_named": "➕ ZIP: {name}",
+  "plugin_list": "• Core commands\n• Bot menu\n• File manager\n• File uploads and downloads\n• File compression\n• ZIP tools\n• Channel archive\n• Admin panel\n• Utilities"
 }
