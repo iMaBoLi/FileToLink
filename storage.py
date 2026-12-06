@@ -1,13 +1,47 @@
+import os
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 
-from config import DATABASE_PATH, STORAGE_DIR
+from config import DATABASE_URL, DATABASE_PATH, STORAGE_DIR
+
+_IS_POSTGRES = bool(DATABASE_URL)
+
+
+class _Connection:
+    """Small adapter so the storage layer works with SQLite and PostgreSQL."""
+
+    def __init__(self, connection, postgres: bool):
+        self.connection = connection
+        self.postgres = postgres
+
+    def __enter__(self):
+        self.connection.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        return self.connection.__exit__(exc_type, exc, traceback)
+
+    def execute(self, query, params=()):
+        if self.postgres:
+            query = query.replace("?", "%s")
+        return self.connection.execute(query, params)
 
 
 def _connect():
+    if _IS_POSTGRES:
+        import psycopg
+        from psycopg.rows import dict_row
+
+        url = DATABASE_URL
+        if url.startswith("postgres://"):
+            url = "postgresql://" + url[len("postgres://"):]
+        connection = psycopg.connect(url, row_factory=dict_row)
+        return _Connection(connection, postgres=True)
+
     connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
-    return connection
+    return _Connection(connection, postgres=False)
 
 
 def initialize_storage():
@@ -16,21 +50,24 @@ def initialize_storage():
         db.execute("""
             CREATE TABLE IF NOT EXISTS files (
                 token TEXT PRIMARY KEY,
-                owner_id INTEGER NOT NULL,
+                owner_id BIGINT NOT NULL,
                 filename TEXT NOT NULL,
-                size INTEGER NOT NULL,
+                size BIGINT NOT NULL,
                 mime_type TEXT,
                 created_at TEXT NOT NULL,
-                downloads INTEGER NOT NULL DEFAULT 0
+                downloads BIGINT NOT NULL DEFAULT 0
             )
         """)
-        db.execute("CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner_id, created_at)")
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner_id, created_at)"
+        )
 
 
 def add_file(token: str, owner_id: int, filename: str, size: int, mime_type: str | None):
     with _connect() as db:
         db.execute(
-            "INSERT INTO files(token, owner_id, filename, size, mime_type, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO files(token, owner_id, filename, size, mime_type, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
             (token, owner_id, filename, size, mime_type, datetime.now(timezone.utc).isoformat()),
         )
 
@@ -70,13 +107,17 @@ def rename_file(token: str, owner_id: int, filename: str) -> bool:
 
 def count_user_files(owner_id: int) -> int:
     with _connect() as db:
-        return db.execute("SELECT COUNT(*) FROM files WHERE owner_id = ?", (owner_id,)).fetchone()[0]
+        row = db.execute(
+            "SELECT COUNT(*) AS count FROM files WHERE owner_id = ?", (owner_id,)
+        ).fetchone()
+        return int(row["count"])
 
 
 def user_stats(owner_id: int):
     with _connect() as db:
         row = db.execute(
-            "SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes, COALESCE(SUM(downloads), 0) AS downloads FROM files WHERE owner_id = ?",
+            "SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes, "
+            "COALESCE(SUM(downloads), 0) AS downloads FROM files WHERE owner_id = ?",
             (owner_id,),
         ).fetchone()
         return dict(row)
@@ -85,15 +126,22 @@ def user_stats(owner_id: int):
 def delete_file(token: str, owner_id: int) -> bool:
     with _connect() as db:
         row = db.execute(
-            "SELECT token FROM files WHERE token = ? AND owner_id = ?", (token, owner_id)
+            "SELECT token FROM files WHERE token = ? AND owner_id = ?",
+            (token, owner_id),
         ).fetchone()
         if not row:
             return False
-        db.execute("DELETE FROM files WHERE token = ? AND owner_id = ?", (token, owner_id))
+        db.execute(
+            "DELETE FROM files WHERE token = ? AND owner_id = ?",
+            (token, owner_id),
+        )
     (STORAGE_DIR / token).unlink(missing_ok=True)
     return True
 
 
 def increment_download(token: str):
     with _connect() as db:
-        db.execute("UPDATE files SET downloads = downloads + 1 WHERE token = ?", (token,))
+        db.execute(
+            "UPDATE files SET downloads = downloads + 1 WHERE token = ?",
+            (token,),
+        )
