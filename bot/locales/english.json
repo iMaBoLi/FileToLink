@@ -217,5 +217,11 @@
   "subscription_discount": "Applied coupon discount: {percent}%",
   "metadata_details": "Technical details: {details}",
   "metadata_entries": "{count} archive entries",
-  "malware_blocked": "The file was not saved because the security scan detected a threat or the scanner was unavailable."
+  "malware_blocked": "The file was not saved because the security scan detected a threat or the scanner was unavailable.",
+  "backup_success": "Backup uploaded successfully:\n{key}",
+  "backup_not_configured": "Backup destination is not configured. Set BACKUP_S3_BUCKET in Railway.",
+  "backup_failed": "Backup creation or upload failed. The error was recorded in backup history.",
+  "backup_history_empty": "No backup history is available yet.",
+  "backup_history_title": "Recent backup runs:",
+  "backup_history_item": "#{id} | {status} | {created}\n{details}"
 }
