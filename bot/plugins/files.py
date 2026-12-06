@@ -192,7 +192,11 @@ async def file_options(message: Message):
         await message.answer(t(uid, "fileoptions_downloads"))
         return
     password = parts[4] if len(parts) == 5 and parts[4] != "-" else None
-    set_file_options(token, uid, expiry, password, maximum)
+    try:
+        set_file_options(token, uid, expiry, password, maximum)
+    except ValueError:
+        await message.answer(t(uid, "password_policy"))
+        return
     log_activity(uid, "file_options_updated", token)
     await message.answer(t(uid, "fileoptions_saved"))
 
