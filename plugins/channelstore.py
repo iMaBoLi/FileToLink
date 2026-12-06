@@ -5,8 +5,8 @@ from aiogram.filters import Command
 from aiogram.types import CallbackQuery, FSInputFile, Message
 
 from config import SUPPORT_CHANNEL_ID, STORAGE_DIR
-from storage import get_channel_file, get_owned_file, save_channel_file
 from i18n import t
+from storage import get_channel_file, get_owned_file, save_channel_file
 
 PLUGIN_NAME = "Support channel archive"
 router = Router(name="channelstore")
@@ -30,13 +30,11 @@ async def save_direct_to_channel(callback: CallbackQuery):
         copied = await callback.bot.copy_message(chat_id=channel_id, from_chat_id=source_chat_id, message_id=source_message_id)
         code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8].upper()
         save_channel_file(code, callback.from_user.id, filename, media.file_id, copied.message_id)
-        await callback.message.edit_text(
-            f"✅ فایل مستقیماً در کانال پشتیبانی ذخیره شد؛ روی سرور FileToLink آپلود نشد.\n"
-            f"📄 {filename}\n🆔 شناسه دائمی: {code}\n"
-            f"دریافت دوباره: /getfile {code}"
-        )
+        await callback.message.edit_text(t(callback.from_user.id, "channel_direct_done", name=filename, code=code))
     except Exception:
-        await callback.message.answer("❌ ذخیره مستقیم در کانال انجام نشد. دسترسی ادمین و اجازه ارسال/کپی پیام ربات را بررسی کن.")
+        await callback.message.answer(t(callback.from_user.id, "channel_direct_failed"))
+
+
 @router.callback_query(F.data.startswith("channel:save:"))
 async def save_to_channel(callback: CallbackQuery):
     if not SUPPORT_CHANNEL_ID:
@@ -54,32 +52,28 @@ async def save_to_channel(callback: CallbackQuery):
         sent = await callback.bot.send_document(
             chat_id=channel_id,
             document=FSInputFile(path, filename=record["filename"]),
-            caption=f"📦 آرشیو FileToLink\nنام: {record['filename']}\nشناسه کاربر: {callback.from_user.id}"
+            caption=t(callback.from_user.id, "channel_caption", name=record["filename"], user_id=callback.from_user.id)
         )
-        file_id = sent.document.file_id
         code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8].upper()
-        save_channel_file(code, callback.from_user.id, record["filename"], file_id, sent.message_id)
-        await callback.message.answer(
-            f"✅ فایل در کانال پشتیبانی ذخیره شد.\n"
-            f"🆔 شناسه دائمی: {code}\n"
-            f"برای دریافت دوباره از دستور /getfile {code} استفاده کن."
-        )
+        save_channel_file(code, callback.from_user.id, record["filename"], sent.document.file_id, sent.message_id)
+        await callback.message.answer(t(callback.from_user.id, "channel_saved", code=code))
     except Exception:
-        await callback.message.answer("❌ ذخیره در کانال ناموفق بود. بررسی کن ربات در کانال ادمین باشد و اجازه ارسال فایل داشته باشد.")
+        await callback.message.answer(t(callback.from_user.id, "channel_save_failed"))
 
 
 @router.message(Command("getfile"))
 async def get_saved_file(message: Message):
+    uid = message.from_user.id
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2:
-        await message.answer(t(message.from_user.id, "getfile_usage"))
+        await message.answer(t(uid, "getfile_usage"))
         return
-    record = get_channel_file(parts[1].strip().upper(), message.from_user.id)
+    record = get_channel_file(parts[1].strip().upper(), uid)
     if not record:
-        await message.answer(t(message.from_user.id, "getfile_missing"))
+        await message.answer(t(uid, "getfile_missing"))
         return
     if not SUPPORT_CHANNEL_ID or not record.get("message_id"):
-        await message.answer(t(message.from_user.id, "channel_unavailable"))
+        await message.answer(t(uid, "channel_unavailable"))
         return
     channel_id = int(SUPPORT_CHANNEL_ID) if SUPPORT_CHANNEL_ID.lstrip("-").isdigit() else SUPPORT_CHANNEL_ID
     await message.bot.copy_message(chat_id=message.chat.id, from_chat_id=channel_id, message_id=record["message_id"])
