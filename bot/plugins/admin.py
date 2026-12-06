@@ -67,7 +67,7 @@ async def admin_stats(callback: CallbackQuery):
     extended = t(callback.from_user.id, "admin_stats_extended",
                  profiles=data["known_profiles"], average=_format_admin_size(totals["average_size"]),
                  plans=plans, types=types)
-    await callback.message.answer(base + "\\n\\n" + extended)
+    await callback.message.answer(base + "\n\n" + extended)
     await callback.answer()
 
 
@@ -89,7 +89,7 @@ async def admin_users_panel(callback: CallbackQuery):
                        name=name, username=username, plan=row["plan"], files=row["file_count"],
                        size=_format_admin_size(row["used_bytes"]), downloads=row["downloads"]))
     lines.append(t(callback.from_user.id, "admin_users_hint"))
-    await callback.message.answer("\\n".join(lines))
+    await callback.message.answer("\n".join(lines))
     await callback.answer()
 
 
