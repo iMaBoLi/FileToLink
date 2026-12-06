@@ -209,5 +209,10 @@
   "quota_blocked": "Your account is blocked.",
   "quota_rate": "Too many requests. Please try again later.",
   "quota_exceeded": "Your plan quota for file size or count has been reached.",
-  "quota_storage": "Your plan storage or per-file size limit has been reached."
+  "quota_storage": "Your plan storage or per-file size limit has been reached.",
+  "subscribe_coupon_help": "To request a subscription, send:\n/subscribe\nIf you have a discount code, include it:\n/subscribe CODE",
+  "coupon_invalid": "This discount code is invalid.",
+  "coupon_unavailable": "This coupon has expired or reached its usage limit.",
+  "coupon_already_used": "You have already used this coupon on your account.",
+  "subscription_discount": "Applied coupon discount: {percent}%"
 }
