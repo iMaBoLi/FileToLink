@@ -147,7 +147,8 @@ async def receive_file(message: Message, bot: Bot):
 
         url = f"{base_url}/d/{token}/{quote(filename)}"
         keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(text="🗜 فشرده‌سازی فایل", callback_data=f"compress:{token}")
+            InlineKeyboardButton(text="🗜 فشرده‌سازی فایل", callback_data=f"compress:{token}"),
+            InlineKeyboardButton(text="➕ افزودن به ZIP", callback_data=f"zip:add:{token}")
         ]])
         await status.edit_text(
             "✅ فایل آماده دانلود است!\n\n"
