@@ -123,11 +123,11 @@ async def handle_rename_text(message: Message, bot: Bot):
     size_text = format_size(pending[2]) if pending[2] else "نامشخص"
     extension = Path(new_name).suffix.lower()
     preview_text = (
-        "📋 مشخصات فایل برای آپلود\\n\\n"
-        f"📄 نام: {new_name}\\n"
-        f"📦 حجم: {size_text}\\n"
-        f"🧩 نوع: {pending[3] or extension or 'نامشخص'}\\n"
-        f"⏳ مدت نگهداری در حالت آپلود سرور: {int(get_setting('file_ttl_seconds', '3600')) // 60} دقیقه\\n\\n"
+        "📋 مشخصات فایل برای آپلود\n\n"
+        f"📄 نام: {new_name}\n"
+        f"📦 حجم: {size_text}\n"
+        f"🧩 نوع: {pending[3] or extension or 'نامشخص'}\n"
+        f"⏳ مدت نگهداری در حالت آپلود سرور: {int(get_setting('file_ttl_seconds', '3600')) // 60} دقیقه\n\n"
         "فایل هنوز روی سرور ذخیره نشده است. برای ادامه تأیید کن."
     )
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -218,9 +218,9 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
             [InlineKeyboardButton(text="💾 ذخیره در کانال پشتیبانی", callback_data=f"channel:save:{token}")]
         ])
         await status.edit_text(
-            "✅ فایل با موفقیت روی سرور ذخیره شد.\\n\\n"
-            f"📄 نام: {filename}\\n📦 حجم: {format_size(actual_size)}\\n"
-            f"⏳ حذف خودکار در {ttl // 60} دقیقه\\n"
+            "✅ فایل با موفقیت روی سرور ذخیره شد.\n\n"
+            f"📄 نام: {filename}\n📦 حجم: {format_size(actual_size)}\n"
+            f"⏳ حذف خودکار در {ttl // 60} دقیقه\n"
             "برای دریافت، لینک کوتاه درآمدزا را بساز.",
             reply_markup=keyboard
         )
