@@ -172,5 +172,13 @@
   "zip_named": "➕ ZIP: {name}",
   "plugin_list": "• Core commands\n• Bot menu\n• File manager\n• File uploads and downloads\n• File compression\n• ZIP tools\n• Channel archive\n• Admin panel\n• Utilities",
   "zip_filename": "FileToLink_{count}_files.zip",
-  "miniapp_open": "📲 Upload from device (Mini App)"
+  "miniapp_open": "📲 Upload from device (Mini App)",
+  "extract_usage": "Usage: /extractzip TOKEN",
+  "extract_bad": "This is not a valid ZIP archive.",
+  "extract_done": "Extraction completed. The extracted files are in a new ZIP: {url}",
+  "convert_usage": "Usage: /convert TOKEN jpg|png|webp|mp4|mp3",
+  "convert_done": "Conversion complete: {url}",
+  "convert_failed": "This file cannot be converted or required tools are missing.",
+  "thumb_done": "Video thumbnail created: {url}",
+  "thumb_failed": "Could not create a video thumbnail."
 }
