@@ -5,7 +5,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from config import ADMIN_ID, MAX_FILE_SIZE_MB
 from storage import (
     delete_file, get_admin_stats, get_setting, get_subscription_request,
-    set_setting, update_subscription_request,
+    set_setting, update_subscription_request, get_user_language,
 )
 
 PLUGIN_NAME = "Admin panel"
@@ -16,16 +16,17 @@ def is_admin(user_id):
     return user_id == ADMIN_ID
 
 
-def panel_keyboard():
+def panel_keyboard(user_id):
+    en = get_user_language(user_id) == "en"
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📊 آمار کلی", callback_data="admin:stats"),
-         InlineKeyboardButton(text="📁 مدیریت فایل‌ها", callback_data="admin:files")],
-        [InlineKeyboardButton(text="📦 سقف حجم", callback_data="admin:size"),
-         InlineKeyboardButton(text="⏱ زمان نگهداری", callback_data="admin:ttl")],
-        [InlineKeyboardButton(text="👥 سقف فایل هر کاربر", callback_data="admin:userlimit"),
-         InlineKeyboardButton(text="🧾 فرمت‌های مجاز", callback_data="admin:formats")],
-        [InlineKeyboardButton(text="📣 کانال پشتیبانی", callback_data="admin:channel")],
-        [InlineKeyboardButton(text="⚙️ همه تنظیمات", callback_data="admin:settings")],
+        [InlineKeyboardButton(text="📊 General stats" if en else "📊 آمار کلی", callback_data="admin:stats"),
+         InlineKeyboardButton(text="📁 Manage files" if en else "📁 مدیریت فایل‌ها", callback_data="admin:files")],
+        [InlineKeyboardButton(text="📦 Size limit" if en else "📦 سقف حجم", callback_data="admin:size"),
+         InlineKeyboardButton(text="⏱ Retention time" if en else "⏱ زمان نگهداری", callback_data="admin:ttl")],
+        [InlineKeyboardButton(text="👥 Files per user" if en else "👥 سقف فایل هر کاربر", callback_data="admin:userlimit"),
+         InlineKeyboardButton(text="🧾 Allowed formats" if en else "🧾 فرمت‌های مجاز", callback_data="admin:formats")],
+        [InlineKeyboardButton(text="📣 Support channel" if en else "📣 کانال پشتیبانی", callback_data="admin:channel")],
+        [InlineKeyboardButton(text="⚙️ All settings" if en else "⚙️ همه تنظیمات", callback_data="admin:settings")],
     ])
 
 
@@ -36,7 +37,7 @@ def admin_only(callback):
 @router.message(Command("admin"))
 async def admin_command(message: Message):
     if is_admin(message.from_user.id):
-        await message.answer("🛠 پنل مدیریت پیشرفته FileToLink", reply_markup=panel_keyboard())
+        await message.answer("🛠 FileToLink Admin Panel" if get_user_language(message.from_user.id) == "en" else "🛠 FileToLink Admin Panel" if get_user_language(callback.from_user.id) == "en" else "🛠 پنل مدیریت پیشرفته FileToLink", reply_markup=panel_keyboard(message.from_user.id))
 
 
 @router.callback_query(F.data == "admin:open")
@@ -44,7 +45,7 @@ async def open_admin(callback: CallbackQuery):
     if not admin_only(callback):
         await callback.answer("⛔ دسترسی مخصوص مدیر است.", show_alert=True)
         return
-    await callback.message.answer("🛠 پنل مدیریت پیشرفته FileToLink", reply_markup=panel_keyboard())
+    await callback.message.answer("🛠 پنل مدیریت پیشرفته FileToLink", reply_markup=panel_keyboard(callback.from_user.id))
     await callback.answer()
 
 
