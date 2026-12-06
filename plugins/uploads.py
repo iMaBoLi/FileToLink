@@ -12,7 +12,8 @@ from aiogram.enums import ChatAction
 from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
-from storage import add_file, count_user_files, create_short_link, get_setting
+from i18n import t
+from storage import add_file, count_user_files, get_setting
 
 PLUGIN_NAME = "Upload handler"
 log = logging.getLogger("filetolink.uploads")
@@ -217,19 +218,27 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
             return
         add_file(token, callback.from_user.id, filename, actual_size, mime_type)
         ttl = int(get_setting("file_ttl_seconds", "3600"))
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🔗 لینک کوتاه رایگان", callback_data=f"short:create:{token}")],
-            [InlineKeyboardButton(text="🗜 فشرده‌سازی", callback_data=f"compress:{token}"),
-             InlineKeyboardButton(text="➕ افزودن به ZIP", callback_data=f"zip:add:{token}")],
-            [InlineKeyboardButton(text="💾 ذخیره در کانال پشتیبانی", callback_data=f"channel:save:{token}")]
+        base = get_base_url()
+        download_url = f"{base}/d/{token}/{quote(filename)}" if base else ""
+        uid = callback.from_user.id
+        rows = []
+        if download_url:
+            rows.append([InlineKeyboardButton(text=t(uid, "download_label"), url=download_url)])
+        rows.extend([
+            [InlineKeyboardButton(text=t(uid, "compress"), callback_data=f"compress:{token}"),
+             InlineKeyboardButton(text=t(uid, "zip_add"), callback_data=f"zip:add:{token}")],
+            [InlineKeyboardButton(text=t(uid, "save_channel"), callback_data=f"channel:save:{token}")]
         ])
-        await status.edit_text(
-            "✅ فایل با موفقیت روی سرور ذخیره شد.\n\n"
-            f"📄 نام: {filename}\n📦 حجم: {format_size(actual_size)}\n"
-            f"⏳ حذف خودکار در {ttl // 60} دقیقه\n"
-            "برای دریافت، لینک کوتاه درآمدزا را بساز.",
-            reply_markup=keyboard
+        keyboard = InlineKeyboardMarkup(inline_keyboard=rows)
+        result_text = (
+            f"{t(uid, 'upload_success')}\n\n"
+            f"{t(uid, 'file_name', name=filename)}\n"
+            f"{t(uid, 'file_size', size=format_size(actual_size))}\n"
+            f"{t(uid, 'expiry', minutes=ttl // 60)}"
         )
+        if download_url:
+            result_text += f"\n\n{t(uid, 'download_text', url=download_url)}"
+        await status.edit_text(result_text, reply_markup=keyboard, disable_web_page_preview=True)
     except Exception:
         log.exception("Could not save incoming file")
         destination.unlink(missing_ok=True)
