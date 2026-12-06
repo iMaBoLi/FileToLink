@@ -397,4 +397,4 @@ async def backups_command(message: Message):
         lines.append(t(message.from_user.id, "backup_history_item",
                        id=row["id"], status=row["status"],
                        details=row["details"][:120], created=row["created_at"]))
-    await message.answer("\\n".join(lines))
+    await message.answer("\n".join(lines))
