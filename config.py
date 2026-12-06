@@ -19,6 +19,7 @@ MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024
 MAX_FILES_PER_USER = max(0, int(os.getenv("MAX_FILES_PER_USER", "0")))
 ADMIN_ID = int(os.getenv("ADMIN_ID", "6565468407"))
 TELEGRAM_API_BASE = os.getenv("TELEGRAM_API_BASE", "").strip().rstrip("/")
+SUPPORT_CHANNEL_ID = os.getenv("SUPPORT_CHANNEL_ID", "").strip()
 
 
 def get_base_url() -> str:
