@@ -34,7 +34,7 @@ def files_keyboard(rows):
             url = f"{base}/d/{item['token']}/{quote(item['filename'])}"
             buttons.append([InlineKeyboardButton(text=t(uid, "download_label"), url=url)])
         buttons.append([
-            InlineKeyboardButton(text=t(uid, "zip_add"), callback_data=f"zip:add:{item['token']}"),
+            InlineKeyboardButton(text=t(uid, "zip_named", name=item["filename"][:24]), callback_data=f"zip:add:{item['token']}"),
             InlineKeyboardButton(text=t(uid, "delete"), callback_data=f"file:delete:{item['token']}")
         ])
     if rows:
