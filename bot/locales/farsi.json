@@ -172,5 +172,13 @@
   "zip_named": "➕ ZIP: {name}",
   "plugin_list": "• دستورات اصلی\n• منوی ربات\n• مدیریت فایل‌ها\n• دریافت و آپلود فایل\n• فشرده‌سازی فایل\n• ابزارهای ZIP\n• آرشیو کانال\n• پنل مدیریت\n• ابزارهای عمومی",
   "zip_filename": "FileToLink_{count}_files.zip",
-  "miniapp_open": "📲 آپلود از گوشی (مینی‌اپ)"
+  "miniapp_open": "📲 آپلود از گوشی (مینی‌اپ)",
+  "extract_usage": "فرمت: /extractzip TOKEN",
+  "extract_bad": "این فایل ZIP نیست یا معتبر نیست.",
+  "extract_done": "استخراج انجام شد و فایل‌ها در یک ZIP جدید قرار گرفتند: {url}",
+  "convert_usage": "فرمت: /convert TOKEN jpg|png|webp|mp4|mp3",
+  "convert_done": "تبدیل انجام شد: {url}",
+  "convert_failed": "تبدیل این فایل ممکن نیست یا ابزار لازم نصب نیست.",
+  "thumb_done": "تصویر بندانگشتی ساخته شد: {url}",
+  "thumb_failed": "ساخت تصویر بندانگشتی ناموفق بود."
 }
