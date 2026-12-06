@@ -72,7 +72,7 @@ async def receive_file(message: Message):
         f"📄 نام: {filename}\n"
         f"📦 حجم: {size_text}\n"
         f"🧩 نوع: {getattr(media, 'mime_type', None) or extension or 'نامشخص'}\n"
-        f"⏳ مدت نگهداری: {get_setting('file_ttl_seconds', '3600')} ثانیه\n\n"
+        f"⏳ مدت نگهداری در حالت آپلود سرور: {int(get_setting('file_ttl_seconds', '3600')) // 60} دقیقه\n\n"
         "فایل هنوز روی سرور ذخیره نشده است. برای ادامه تأیید کن.",
         reply_markup=keyboard
     )
