@@ -216,5 +216,6 @@
   "coupon_already_used": "You have already used this coupon on your account.",
   "subscription_discount": "Applied coupon discount: {percent}%",
   "metadata_details": "Technical details: {details}",
-  "metadata_entries": "{count} archive entries"
+  "metadata_entries": "{count} archive entries",
+  "malware_blocked": "The file was not saved because the security scan detected a threat or the scanner was unavailable."
 }
