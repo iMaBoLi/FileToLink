@@ -22,8 +22,8 @@ def main_menu(user_id):
 
 def language_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🇮🇷 فارسی", callback_data="language:set:fa"),
-         InlineKeyboardButton(text="🇬🇧 English", callback_data="language:set:en")]
+        [InlineKeyboardButton(text=t(0, "language_fa"), callback_data="language:set:fa"),
+         InlineKeyboardButton(text=t(0, "language_en"), callback_data="language:set:en")]
     ])
 
 
@@ -48,7 +48,7 @@ async def set_language(callback: CallbackQuery):
     language = callback.data.rsplit(":", 1)[1]
     set_user_language(callback.from_user.id, language)
     await callback.message.answer(
-        "✅ زبان ربات روی فارسی تنظیم شد." if language == "fa" else "✅ Bot language set to English.",
+        t(callback.from_user.id, "language_saved"),
         reply_markup=main_menu(callback.from_user.id)
     )
     await callback.answer()
@@ -63,5 +63,5 @@ async def help_command(message: Message):
 @router.message(Command("plugins"))
 async def plugins_command(message: Message):
     from plugins import LOADED_PLUGINS
-    names = "\n".join(f"• {name}" for name in LOADED_PLUGINS) or "No active plugins."
-    await message.answer(f"Active plugins:\n{names}")
+    names = "\n".join(f"• {name}" for name in LOADED_PLUGINS)
+    await message.answer(t(message.from_user.id, "plugins_active", names=names))
