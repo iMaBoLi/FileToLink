@@ -3,6 +3,10 @@ import re
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
+from urllib.parse import quote
+
+from config import get_base_url
+from i18n import t
 
 from storage import (
     delete_file, get_owned_file, list_user_files, rename_file, user_stats,
@@ -26,14 +30,19 @@ def valid_token(token: str) -> bool:
 
 def files_keyboard(rows):
     buttons = []
+    base = get_base_url()
+    uid = rows[0]["owner_id"] if rows else 0
     for item in rows:
+        if base:
+            url = f"{base}/d/{item['token']}/{quote(item['filename'])}"
+            buttons.append([InlineKeyboardButton(text=t(uid, "download_label"), url=url)])
         buttons.append([
             InlineKeyboardButton(text=f"➕ ZIP: {item['filename'][:24]}", callback_data=f"zip:add:{item['token']}"),
-            InlineKeyboardButton(text="ℹ️ جزئیات", callback_data=f"file:info:{item['token']}"),
-            InlineKeyboardButton(text="🗑 حذف", callback_data=f"file:delete:{item['token']}")
+            InlineKeyboardButton(text=t(uid, "delete"), callback_data=f"file:delete:{item['token']}")
         ])
-    buttons.append([InlineKeyboardButton(text="🗜 ساخت ZIP", callback_data="zip:make"),
-                    InlineKeyboardButton(text="🧹 پاک‌کردن انتخاب", callback_data="zip:clear")])
+    if rows:
+        buttons.append([InlineKeyboardButton(text=t(uid, "zip"), callback_data="zip:make"),
+                        InlineKeyboardButton(text=t(uid, "clear"), callback_data="zip:clear")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
@@ -41,12 +50,15 @@ def files_keyboard(rows):
 async def my_files(message: Message):
     rows = list_user_files(message.from_user.id, 10)
     if not rows:
-        await message.answer("هنوز فایلی آپلود نکردی.")
+        await message.answer(t(message.from_user.id, "no_files"))
         return
-    lines = ["آخرین فایل‌های تو:"]
+    lines = [t(message.from_user.id, "recent_files"), ""]
+    base = get_base_url()
     for item in rows:
         lines.append(f"• {item['filename']} ({format_size(item['size'])})")
-    await message.answer("\n".join(lines), reply_markup=files_keyboard(rows))
+        if base:
+            lines.append(f"{base}/d/{item['token']}/{quote(item['filename'])}")
+    await message.answer("\n".join(lines), reply_markup=files_keyboard(rows), disable_web_page_preview=True)
 
 
 @router.message(Command("stats"))
