@@ -255,3 +255,15 @@ def set_user_language(user_id, language):
     with _connect() as db:
         db.execute("INSERT INTO user_preferences(user_id, language) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET language = excluded.language", (user_id, language))
     return True
+
+
+
+def find_file_by_sha256(sha256):
+    with _connect() as db:
+        row = db.execute("SELECT token FROM files WHERE sha256 = ? LIMIT 1", (sha256,)).fetchone()
+        return row["token"] if row else None
+
+
+def set_file_sha256(token, sha256):
+    with _connect() as db:
+        return db.execute("UPDATE files SET sha256 = ? WHERE token = ?", (sha256, token)).rowcount > 0
