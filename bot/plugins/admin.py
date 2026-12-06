@@ -224,7 +224,12 @@ FORMAT_PRESETS = [".pdf", ".zip", ".7z", ".rar", ".jpg", ".jpeg", ".png", ".webp
 
 
 def formats_keyboard(user_id, current):
-    allowed = set(FORMAT_PRESETS) if current == "*" else {x.strip() for x in current.split(",") if x.strip()}
+    if current == "*":
+        allowed = set(FORMAT_PRESETS)
+    elif current.startswith("!"):
+        allowed = set(FORMAT_PRESETS) - {x.strip() for x in current[1:].split(",") if x.strip()}
+    else:
+        allowed = {x.strip() for x in current.split(",") if x.strip()}
     rows = []
     for index in range(0, len(FORMAT_PRESETS), 2):
         row = []
@@ -267,12 +272,23 @@ async def formats_toggle(callback: CallbackQuery):
         await callback.answer(t(callback.from_user.id, "formats_invalid"), show_alert=True)
         return
     current = get_setting("allowed_extensions", "*")
-    allowed = set(FORMAT_PRESETS) if current == "*" else {x.strip() for x in current.split(",") if x.strip()}
-    if extension in allowed:
-        allowed.remove(extension)
+    if current == "*":
+        blocked = {extension}
+        value = "!" + ",".join(sorted(blocked))
+    elif current.startswith("!"):
+        blocked = {x.strip() for x in current[1:].split(",") if x.strip()}
+        if extension in blocked:
+            blocked.remove(extension)
+        else:
+            blocked.add(extension)
+        value = "!" + ",".join(sorted(blocked)) if blocked else "*"
     else:
-        allowed.add(extension)
-    value = ",".join(sorted(allowed)) if allowed else ".none"
+        allowed = {x.strip() for x in current.split(",") if x.strip()}
+        if extension in allowed:
+            allowed.remove(extension)
+        else:
+            allowed.add(extension)
+        value = ",".join(sorted(allowed)) if allowed else ".none"
     set_setting("allowed_extensions", value)
     await callback.message.edit_reply_markup(reply_markup=formats_keyboard(callback.from_user.id, value))
     await callback.answer(t(callback.from_user.id, "formats_saved"))
