@@ -1,6 +1,6 @@
 from aiogram import Router
 from aiogram.filters import Command, CommandStart
-from aiogram.types import Message
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from config import MAX_FILE_SIZE_MB
 
@@ -10,8 +10,14 @@ router = Router(name="core")
 
 @router.message(CommandStart())
 async def start(message: Message):
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📤 ارسال فایل", callback_data="menu:upload"), InlineKeyboardButton(text="📁 فایل‌های من", callback_data="menu:files")],
+        [InlineKeyboardButton(text="📊 آمار من", callback_data="menu:stats"), InlineKeyboardButton(text="🔐 خرید اشتراک", callback_data="menu:subscribe")],
+        [InlineKeyboardButton(text="🧰 ابزارها", callback_data="menu:tools"), InlineKeyboardButton(text="❓ راهنما", callback_data="menu:help")],
+        [InlineKeyboardButton(text="🛠 پنل مدیریت", callback_data="admin:open")]
+    ])
     await message.answer(
-        "سلام! به FileToLink خوش اومدی. 👋\n\n"
+        "✨ سلام! به FileToLink خوش اومدی. 👋\n\n"
         "هر فایل، عکس، ویدئو یا صوتی بفرستی، لینک دانلود مستقیم می‌گیری.\n\n"
         f"حداکثر حجم هر فایل: {MAX_FILE_SIZE_MB} مگابایت\n\n"
         "دستورها:\n"
@@ -22,7 +28,7 @@ async def start(message: Message):
         "/delete TOKEN - حذف فایل\n"
         "/plugins - فهرست پلاگین‌های فعال\n"
         "/help - راهنما"
-    )
+    , reply_markup=keyboard)
 
 
 @router.message(Command("help"))
