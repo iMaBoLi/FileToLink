@@ -61,6 +61,22 @@ def initialize_storage():
         db.execute(
             "CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner_id, created_at)"
         )
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS bot_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+        """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS subscription_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id BIGINT NOT NULL,
+                username TEXT NOT NULL DEFAULT '',
+                full_name TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at TEXT NOT NULL
+            )
+        """)
 
 
 def add_file(token: str, owner_id: int, filename: str, size: int, mime_type: str | None):
@@ -145,3 +161,55 @@ def increment_download(token: str):
             "UPDATE files SET downloads = downloads + 1 WHERE token = ?",
             (token,),
         )
+
+
+def get_setting(key: str, default: str = "") -> str:
+    with _connect() as db:
+        row = db.execute("SELECT value FROM bot_settings WHERE key = ?", (key,)).fetchone()
+        return row["value"] if row else default
+
+
+def set_setting(key: str, value: str):
+    with _connect() as db:
+        db.execute(
+            "INSERT INTO bot_settings(key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, str(value)),
+        )
+
+
+def create_subscription_request(user_id: int, username: str, full_name: str) -> int:
+    with _connect() as db:
+        cursor = db.execute(
+            "INSERT INTO subscription_requests(user_id, username, full_name, status, created_at) "
+            "VALUES (?, ?, ?, 'pending', ?)",
+            (user_id, username, full_name, datetime.now(timezone.utc).isoformat()),
+        )
+        return cursor.lastrowid
+
+
+def get_subscription_request(request_id: int):
+    with _connect() as db:
+        row = db.execute(
+            "SELECT * FROM subscription_requests WHERE id = ?", (request_id,)
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def update_subscription_request(request_id: int, status: str) -> bool:
+    with _connect() as db:
+        cursor = db.execute(
+            "UPDATE subscription_requests SET status = ? WHERE id = ?",
+            (status, request_id),
+        )
+        return cursor.rowcount > 0
+
+
+def get_admin_stats():
+    with _connect() as db:
+        row = db.execute(
+            "SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS bytes, "
+            "COALESCE(SUM(downloads), 0) AS downloads, COUNT(DISTINCT owner_id) AS users "
+            "FROM files"
+        ).fetchone()
+        return dict(row)
