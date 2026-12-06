@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatAction
+from aiogram.exceptions import SkipHandler
 from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
@@ -101,7 +102,7 @@ async def ask_rename(callback: CallbackQuery):
 async def handle_rename_text(message: Message):
     pending_id = _rename_waiting.pop(message.from_user.id, None)
     if not pending_id:
-        return
+        raise SkipHandler
     key = (message.from_user.id, pending_id)
     pending = _pending.get(key)
     if not pending:
