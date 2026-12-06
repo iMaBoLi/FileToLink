@@ -1,10 +1,10 @@
 import re
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 from config import STORAGE_DIR
-from storage import get_file, increment_download
+from storage import get_file, increment_download, resolve_short_link
 
 web = FastAPI(title="FileToLink", docs_url=None, redoc_url=None)
 
@@ -19,6 +19,15 @@ async def home():
     return {"name": "FileToLink", "status": "ok", "message": "File hosting is online"}
 
 
+@web.get("/s/{slug}")
+async def short_download(slug: str):
+    token = resolve_short_link(slug)
+    if not token:
+        raise HTTPException(status_code=404, detail="Link not found")
+    record = get_file(token)
+    if not record or not (STORAGE_DIR / token).is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    return RedirectResponse(url="/d/" + token + "/" + record["filename"], status_code=307)
 @web.get("/d/{token}/{requested_name:path}")
 async def download_file(token: str, requested_name: str):
     if not re.fullmatch(r"[A-Za-z0-9_-]{10,80}", token):
