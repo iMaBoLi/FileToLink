@@ -67,9 +67,10 @@ def initialize_storage():
                 value TEXT NOT NULL
             )
         """)
-        db.execute("""
+        request_id_type = "BIGSERIAL PRIMARY KEY" if _IS_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
+        db.execute(f"""
             CREATE TABLE IF NOT EXISTS subscription_requests (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id {request_id_type},
                 user_id BIGINT NOT NULL,
                 username TEXT NOT NULL DEFAULT '',
                 full_name TEXT NOT NULL DEFAULT '',
@@ -180,12 +181,16 @@ def set_setting(key: str, value: str):
 
 def create_subscription_request(user_id: int, username: str, full_name: str) -> int:
     with _connect() as db:
-        cursor = db.execute(
+        query = (
             "INSERT INTO subscription_requests(user_id, username, full_name, status, created_at) "
-            "VALUES (?, ?, ?, 'pending', ?)",
-            (user_id, username, full_name, datetime.now(timezone.utc).isoformat()),
+            "VALUES (?, ?, ?, 'pending', ?)"
         )
-        return cursor.lastrowid
+        params = (user_id, username, full_name, datetime.now(timezone.utc).isoformat())
+        if _IS_POSTGRES:
+            row = db.execute(query + " RETURNING id", params).fetchone()
+            return int(row["id"])
+        cursor = db.execute(query, params)
+        return int(cursor.lastrowid)
 
 
 def get_subscription_request(request_id: int):
