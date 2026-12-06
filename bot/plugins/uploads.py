@@ -16,7 +16,7 @@ from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, Inli
 
 from bot.config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
 from bot.i18n import t
-from bot.storage import add_file, count_user_files, get_setting, find_file_by_sha256, set_file_sha256, set_file_metadata
+from bot.storage import add_file, count_user_files, get_setting, find_file_by_sha256, set_file_sha256, set_file_metadata, file_path, upsert_user_profile
 from bot.metadata import extract_metadata
 from bot.advanced import account_can_upload, ensure_account, is_blocked, log_activity, rate_limit, reward_referral_on_first_upload
 
@@ -167,6 +167,7 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
         await callback.answer(t(callback.from_user.id, "local_api_required"), show_alert=True)
         return
     uid = callback.from_user.id
+    upsert_user_profile(uid, callback.from_user.username or "", callback.from_user.first_name or "", callback.from_user.last_name or "", callback.from_user.language_code or "", getattr(callback.from_user, "is_premium", False))
     if is_blocked(uid):
         await callback.answer(t(callback.from_user.id, "quota_blocked"), show_alert=True)
         return
@@ -185,7 +186,7 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
     await callback.answer(t(callback.from_user.id, "upload_started"))
     status = await callback.message.edit_text(t(callback.from_user.id, "uploading"))
     token = secrets.token_urlsafe(18)
-    destination = STORAGE_DIR / token
+    destination = file_path(token, filename, create=True)
     try:
         await bot.send_chat_action(callback.from_user.id, ChatAction.TYPING)
         stop_progress = asyncio.Event()
@@ -231,12 +232,12 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
                 digest_state.update(block)
         digest = digest_state.hexdigest()
         duplicate_token = find_file_by_sha256(digest)
-        if duplicate_token and (STORAGE_DIR / duplicate_token).is_file():
+        if duplicate_token and file_path(duplicate_token).is_file():
             destination.unlink(missing_ok=True)
             try:
-                os.link(STORAGE_DIR / duplicate_token, destination)
+                os.link(file_path(duplicate_token), destination)
             except OSError:
-                shutil.copy2(STORAGE_DIR / duplicate_token, destination)
+                shutil.copy2(file_path(duplicate_token), destination)
         add_file(token, callback.from_user.id, filename, actual_size, mime_type)
         set_file_sha256(token, digest)
         set_file_metadata(token, extract_metadata(destination, filename))
@@ -259,6 +260,7 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
             f"{t(uid, 'upload_success')}\n\n"
             f"{t(uid, 'file_name', name=filename)}\n"
             f"{t(uid, 'file_size', size=format_size(actual_size))}\n"
+            f"{t(uid, 'file_token', token=token)}\n"
             f"{t(uid, 'expiry', minutes=ttl // 60)}"
         )
         if download_url:
