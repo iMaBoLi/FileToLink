@@ -236,3 +236,19 @@ def reward_referral_on_first_upload(invitee_id, bonus_bytes=100 * 1024 * 1024):
         db.execute("UPDATE referrals SET reward_granted=1 WHERE invitee_id=? AND reward_granted=0",
                    (int(invitee_id),))
         return True
+
+
+
+def list_pending_reports(limit=30):
+    with _connect() as db:
+        rows = db.execute("SELECT * FROM file_reports WHERE status='pending' ORDER BY created_at ASC LIMIT ?",
+                          (int(limit),)).fetchall()
+        return [dict(row) for row in rows]
+
+
+def update_report_status(report_id, status):
+    if status not in {"reviewed", "rejected"}:
+        return False
+    with _connect() as db:
+        return db.execute("UPDATE file_reports SET status=? WHERE id=?",
+                          (status, int(report_id))).rowcount > 0
