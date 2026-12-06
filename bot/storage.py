@@ -82,6 +82,8 @@ def initialize_storage():
             code TEXT PRIMARY KEY, owner_id BIGINT NOT NULL, filename TEXT NOT NULL,
             file_id TEXT NOT NULL, message_id BIGINT, created_at TEXT NOT NULL
         )""")
+        from bot.advanced import initialize_advanced_storage
+        initialize_advanced_storage(db, _IS_POSTGRES)
 
 
 def add_file(token, owner_id, filename, size, mime_type):
