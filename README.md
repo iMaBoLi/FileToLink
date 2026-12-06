@@ -119,3 +119,20 @@ async def hello(message: Message):
 - هرکس لینک فایل را داشته باشد می‌تواند آن را دانلود کند.
 - Bot API استاندارد تلگرام محدودیت دانلود فایل دارد؛ این نسخه از حد ۲۰ مگابایت استفاده می‌کند.
 - برای ماندگاری محتوای فایل‌ها، Volume ضروری است؛ PostgreSQL جایگزین Volume نیست.
+
+
+## Admin panel, subscriptions, formats, and compression
+
+- Set `ADMIN_ID=6565468407` in Railway Variables (the repository also uses this as its default main admin ID).
+- The `/admin` command opens the protected admin panel. It includes global file statistics, upload-size presets, and accepted-extension settings.
+- Users can request a subscription from the inline menu. The bot forwards the request and Telegram profile details to the main admin; payment is arranged manually.
+- The default configured upload limit is 200 MB. Telegram's hosted Bot API still limits file downloads to 20 MB. To receive files above 20 MB, deploy a Telegram Local Bot API Server and set `TELEGRAM_API_BASE` to its reachable HTTP(S) base URL. Without it, files above 20 MB are rejected with an explanation.
+- Upload progress is displayed while the bot downloads the file.
+- The compression button supports common images through Pillow, video/audio through FFmpeg, and other file types through ZIP compression. Compression replaces the stored copy only when the result is smaller.
+- The Docker image installs FFmpeg automatically; Pillow is installed from `requirements.txt`.
+
+### Runtime settings
+
+- `/setformats all` allows all file extensions.
+- `/setformats .pdf,.zip,.mp4,.jpg,.png` restricts uploads to the listed extensions.
+- The admin panel can change the configured per-file size to 200 MB, 500 MB, or 1 GB. Actual Telegram download limits still depend on whether a Local Bot API Server is configured.
