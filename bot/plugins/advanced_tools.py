@@ -55,13 +55,18 @@ async def extract_zip(message: Message):
                     if item.is_dir():
                         continue
                     name = Path(item.filename.replace("\\", "/"))
-                    if name.is_absolute() or ".." in name.parts:
+                    mode = (item.external_attr >> 16) & 0o170000
+                    if name.is_absolute() or ".." in name.parts or mode == 0o120000:
                         continue
                     total += item.file_size
-                    if total > 2 * 1024**3:
+                    if total > 512 * 1024**2:
                         raise ValueError("too_large")
-                    data = incoming.read(item)
-                    outgoing.writestr(str(name), data)
+                    with incoming.open(item, "r") as source_stream, outgoing.open(str(name), "w") as target_stream:
+                        while True:
+                            block = source_stream.read(1024 * 1024)
+                            if not block:
+                                break
+                            target_stream.write(block)
         await asyncio.to_thread(extract_to_archive)
         filename = Path(record["filename"]).stem + "_extracted.zip"
         url = _new_output(message.from_user.id, output, filename, "application/zip")
