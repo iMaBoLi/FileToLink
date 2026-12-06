@@ -34,7 +34,7 @@ async def files_hint(callback: CallbackQuery):
         buttons.append([InlineKeyboardButton(
             text=f"➕ {item['filename'][:32]} · {format_size(item['size'])}",
             callback_data=f"zip:add:{item['token']}"
-        )])
+        ), InlineKeyboardButton(text="🗑 حذف", callback_data=f"file:delete:{item['token']}")])
     buttons.append([InlineKeyboardButton(text="🗜 ساخت ZIP از انتخاب‌ها", callback_data="zip:make"),
                     InlineKeyboardButton(text="🧹 پاک‌کردن انتخاب‌ها", callback_data="zip:clear")])
     await callback.message.answer(
