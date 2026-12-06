@@ -167,5 +167,7 @@
   "pending": "Pending",
   "rejected": "Rejected",
   "unknown": "Unknown",
-  "progress_total": " of {total}"
+  "progress_total": " of {total}",
+  "no_username": "Not provided",
+  "zip_named": "➕ ZIP: {name}"
 }
