@@ -1,0 +1,19 @@
+import os
+from pathlib import Path
+
+BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+HOST = os.getenv("HOST", "0.0.0.0")
+PORT = int(os.getenv("PORT", "8000"))
+STORAGE_DIR = Path(os.getenv("STORAGE_DIR", "./storage"))
+DATABASE_PATH = STORAGE_DIR / "filetolink.sqlite3"
+MAX_FILE_SIZE_MB = max(1, int(os.getenv("MAX_FILE_SIZE_MB", "20")))
+MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024
+MAX_FILES_PER_USER = max(0, int(os.getenv("MAX_FILES_PER_USER", "0")))
+
+
+def get_base_url() -> str:
+    base_url = os.getenv("BASE_URL", "").strip().rstrip("/")
+    if base_url:
+        return base_url
+    domain = os.getenv("RAILWAY_PUBLIC_DOMAIN", "").strip()
+    return f"https://{domain}" if domain else ""
