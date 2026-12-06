@@ -75,18 +75,23 @@ async def receive_file(message: Message):
         _pending[(message.from_user.id, pending_id)] = (media, filename, media.file_size or 0, getattr(media, "mime_type", None), message.chat.id, message.message_id)
         size_text = format_size(media.file_size) if media.file_size else "نامشخص"
         keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(text="✅ تأیید و آپلود روی سرور", callback_data=f"upload:yes:{pending_id}"),
-            InlineKeyboardButton(text="❌ لغو", callback_data=f"upload:no:{pending_id}")
-        ], [InlineKeyboardButton(text="✏️ تغییر نام فایل", callback_data=f"upload:rename:{pending_id}")], [InlineKeyboardButton(text="📣 فقط ذخیره در کانال (بدون سرور)", callback_data=f"channel:direct:{pending_id}")]])
-        await message.answer(
-            "📋 مشخصات فایل برای آپلود\n\n"
-            f"📄 نام: {filename}\n"
-            f"📦 حجم: {size_text}\n"
+            InlineKeyboardButton(text=t(message.from_user.id, "confirm_upload"), callback_data=f"upload:yes:{pending_id}"),
+            InlineKeyboardButton(text=t(message.from_user.id, "cancel"), callback_data=f"upload:no:{pending_id}")
+        ], [InlineKeyboardButton(text=t(message.from_user.id, "rename"), callback_data=f"upload:rename:{pending_id}")], [InlineKeyboardButton(text=t(message.from_user.id, "direct_channel"), callback_data=f"channel:direct:{pending_id}")]])
+        uid = message.from_user.id
+        en = __import__("storage").get_user_language(uid) == "en"
+        preview = (
+            f"📋 Upload preview\n\n📄 Name: {filename}\n📦 Size: {size_text}\n"
+            f"🧩 Type: {getattr(media, 'mime_type', None) or extension or 'Unknown'}\n"
+            f"⏳ Server retention: {int(get_setting('file_ttl_seconds', '3600')) // 60} minutes\n\n"
+            "The file has not been saved yet. Confirm to continue."
+        ) if en else (
+            f"📋 مشخصات فایل برای آپلود\n\n📄 نام: {filename}\n📦 حجم: {size_text}\n"
             f"🧩 نوع: {getattr(media, 'mime_type', None) or extension or 'نامشخص'}\n"
             f"⏳ مدت نگهداری در حالت آپلود سرور: {int(get_setting('file_ttl_seconds', '3600')) // 60} دقیقه\n\n"
-            "فایل هنوز روی سرور ذخیره نشده است. برای ادامه تأیید کن.",
-            reply_markup=keyboard
+            "فایل هنوز روی سرور ذخیره نشده است. برای ادامه تأیید کن."
         )
+        await message.answer(preview, reply_markup=keyboard)
     except Exception:
         log.exception("Incoming media handler failed")
         await message.answer("❌ پردازش فایل با خطا مواجه شد. لطفاً دوباره امتحان کن.")
