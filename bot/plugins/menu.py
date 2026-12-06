@@ -1,9 +1,12 @@
 from aiogram import F, Router
+from aiogram.filters import Command
+from aiogram.types import Message
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from urllib.parse import quote
 
 from bot.config import ADMIN_ID
 from bot.i18n import t
+from bot.advanced import create_subscription_request_with_coupon
 from bot.storage import create_subscription_request, list_user_files, user_stats
 from bot.i18n import language_code
 
@@ -103,20 +106,45 @@ async def home(callback: CallbackQuery):
     await callback.answer()
 
 
-@router.callback_query(F.data == "menu:subscribe")
-async def subscribe(callback: CallbackQuery):
-    user = callback.from_user
-    request_id = create_subscription_request(user.id, user.username or "", user.full_name or "")
-    en = language_code(user.id) == "en"
+async def submit_subscription_request(user, bot, reply_target, coupon_code=None):
+    try:
+        result = create_subscription_request_with_coupon(
+            user.id, user.username or "", user.full_name or "", coupon_code
+        )
+    except ValueError:
+        await reply_target.answer(t(user.id, "coupon_already_used"))
+        return
+    if not result["ok"]:
+        key = "coupon_invalid" if result["reason"] == "invalid" else "coupon_unavailable"
+        await reply_target.answer(t(user.id, key))
+        return
+
+    request_id = result["request_id"]
     username = f"@{user.username}" if user.username else t(user.id, "no_username")
-    admin_text = t(user.id, "subscription_admin", id=request_id, name=user.full_name, username=username, user_id=user.id)
+    discount_line = t(user.id, "subscription_discount", percent=result["discount_percent"]) if result["discount_percent"] else ""
+    admin_text = t(user.id, "subscription_admin", id=request_id, name=user.full_name,
+                   username=username, user_id=user.id)
+    if discount_line:
+        admin_text += "\n\n" + discount_line
     admin_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text=t(user.id, "reviewed"), callback_data=f"admin:req:{request_id}:reviewed"),
         InlineKeyboardButton(text=t(user.id, "reject"), callback_data=f"admin:req:{request_id}:rejected")
     ]])
     try:
-        await callback.bot.send_message(ADMIN_ID, admin_text, reply_markup=admin_keyboard)
-        await callback.message.answer(t(user.id, "subscribe_sent"))
+        await bot.send_message(ADMIN_ID, admin_text, reply_markup=admin_keyboard)
+        await reply_target.answer(t(user.id, "subscribe_sent"))
     except Exception:
-        await callback.message.answer(t(user.id, "subscribe_fail"))
+        await reply_target.answer(t(user.id, "subscribe_fail"))
+
+
+@router.callback_query(F.data == "menu:subscribe")
+async def subscribe(callback: CallbackQuery):
+    await callback.message.answer(t(callback.from_user.id, "subscribe_coupon_help"))
     await callback.answer()
+
+
+@router.message(Command("subscribe"))
+async def subscribe_command(message: Message):
+    parts = (message.text or "").split(maxsplit=1)
+    coupon_code = parts[1].strip() if len(parts) > 1 else None
+    await submit_subscription_request(message.from_user, message.bot, message, coupon_code)
