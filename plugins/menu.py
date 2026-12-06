@@ -75,7 +75,7 @@ async def tools_hint(callback: CallbackQuery):
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=t(uid, "zip"), callback_data="menu:files")],
         [InlineKeyboardButton(text=t(uid, "compress"), callback_data="tools:compress_help")],
-        [InlineKeyboardButton(text="🏠 Main menu" if uid and __import__('storage').get_user_language(uid) == 'en' else "🏠 منوی اصلی", callback_data="menu:home")]
+        [InlineKeyboardButton(text=t(uid, "main_menu"), callback_data="menu:home")]
     ])
     await callback.message.answer(t(uid, "tools_body"), reply_markup=keyboard)
     await callback.answer()
@@ -84,7 +84,7 @@ async def tools_hint(callback: CallbackQuery):
 @router.callback_query(F.data == "tools:compress_help")
 async def compress_help(callback: CallbackQuery):
     en = __import__('storage').get_user_language(callback.from_user.id) == "en"
-    await callback.message.answer("📦 Send a file, then tap Compress under its upload message." if en else "📦 ابتدا فایل را ارسال کن؛ سپس دکمه «فشرده‌سازی فایل» زیر لینک آن را بزن.")
+    await callback.message.answer(t(callback.from_user.id, "compress_help"))
     await callback.answer()
 
 
@@ -97,7 +97,7 @@ async def channel_help(callback: CallbackQuery):
 @router.callback_query(F.data == "menu:home")
 async def home(callback: CallbackQuery):
     from plugins.core import main_menu
-    await callback.message.answer("🏠 Main menu" if __import__('storage').get_user_language(callback.from_user.id) == "en" else "🏠 منوی اصلی", reply_markup=main_menu(callback.from_user.id))
+    await callback.message.answer(t(callback.from_user.id, "main_menu"), reply_markup=main_menu(callback.from_user.id))
     await callback.answer()
 
 
@@ -107,12 +107,9 @@ async def subscribe(callback: CallbackQuery):
     request_id = create_subscription_request(user.id, user.username or "", user.full_name or "")
     en = __import__('storage').get_user_language(user.id) == "en"
     username = f"@{user.username}" if user.username else ("None" if en else "ندارد")
-    admin_text = (
-        "🛎 New subscription request\n\n" if en else "🛎 درخواست خرید اشتراک جدید\n\n"
-    ) + f"🔖 Request: #{request_id}\n👤 Name: {user.full_name}\n🔗 Username: {username}\n🆔 Telegram ID: {user.id}"
     admin_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="✅ Reviewed", callback_data=f"admin:req:{request_id}:reviewed"),
-        InlineKeyboardButton(text="❌ Reject", callback_data=f"admin:req:{request_id}:rejected")
+        InlineKeyboardButton(text=t(user.id, "reviewed"), callback_data=f"admin:req:{request_id}:reviewed"),
+        InlineKeyboardButton(text=t(user.id, "reject"), callback_data=f"admin:req:{request_id}:rejected")
     ]])
     try:
         await callback.bot.send_message(ADMIN_ID, admin_text, reply_markup=admin_keyboard)
