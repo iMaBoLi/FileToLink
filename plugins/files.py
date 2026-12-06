@@ -73,7 +73,7 @@ async def file_info_callback(callback):
     if not item:
         await callback.answer(t(callback.from_user.id, "file_not_found"), show_alert=True)
         return
-    await callback.message.answer(t(callback.from_user.id, "file_info", name=item["filename"], size=format_size(item["size"]), mime=item.get("mime_type") or "Unknown", downloads=item["downloads"], token=item["token"], created=item["created_at"]))
+    await callback.message.answer(t(callback.from_user.id, "file_info", name=item["filename"], size=format_size(item["size"]), mime=item.get("mime_type") or t(callback.from_user.id, "unknown"), downloads=item["downloads"], token=item["token"], created=item["created_at"]))
     await callback.answer()
 
 
@@ -131,7 +131,7 @@ async def file_info(message: Message):
     if not item:
         await message.answer(t(uid, "delete_missing"))
         return
-    await message.answer(t(uid, "file_details", name=item["filename"], size=format_size(item["size"]), mime=item.get("mime_type") or "Unknown", downloads=item["downloads"], created=item["created_at"], token=item["token"]))
+    await message.answer(t(uid, "file_details", name=item["filename"], size=format_size(item["size"]), mime=item.get("mime_type") or t(uid, "unknown"), downloads=item["downloads"], created=item["created_at"], token=item["token"]))
 
 
 @router.message(Command("rename"))
