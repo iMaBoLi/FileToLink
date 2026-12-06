@@ -95,8 +95,8 @@ async def receive_file(message: Message, bot: Bot):
                 filled = min(10, percent // 10)
                 bar = "▰" * filled + "▱" * (10 - filled)
                 text = (
-                    "🚀 در حال دریافت فایل...\\n"
-                    f"{bar} {percent}%\\n"
+                    "🚀 در حال دریافت فایل...\n"
+                    f"{bar} {percent}%\n"
                     f"📥 {format_size(current)}"
                     + (f" از {format_size(total)}" if total else "")
                 )
