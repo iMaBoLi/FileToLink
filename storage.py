@@ -78,9 +78,6 @@ def initialize_storage():
             full_name TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending',
             created_at TEXT NOT NULL
         )""")
-        db.execute("""CREATE TABLE IF NOT EXISTS short_links (
-            slug TEXT PRIMARY KEY, token TEXT NOT NULL, created_at TEXT NOT NULL
-        )""")
         db.execute("""CREATE TABLE IF NOT EXISTS channel_saved_files (
             code TEXT PRIMARY KEY, owner_id BIGINT NOT NULL, filename TEXT NOT NULL,
             file_id TEXT NOT NULL, message_id BIGINT, created_at TEXT NOT NULL
@@ -164,7 +161,6 @@ def delete_file(token, owner_id=None):
             if not row:
                 return False
             db.execute("DELETE FROM files WHERE token = ? AND owner_id = ?", (token, owner_id))
-        db.execute("DELETE FROM short_links WHERE token = ?", (token,))
     (STORAGE_DIR / token).unlink(missing_ok=True)
     return True
 
@@ -221,20 +217,6 @@ def get_admin_stats():
 def update_file_metadata(token, owner_id, filename, size):
     with _connect() as db:
         return db.execute("UPDATE files SET filename = ?, size = ? WHERE token = ? AND owner_id = ?", (filename, size, token, owner_id)).rowcount > 0
-
-
-def create_short_link(token):
-    import secrets
-    slug = secrets.token_urlsafe(5).replace("-", "").replace("_", "")[:7]
-    with _connect() as db:
-        db.execute("INSERT INTO short_links(slug, token, created_at) VALUES (?, ?, ?)", (slug, token, datetime.now(timezone.utc).isoformat()))
-    return slug
-
-
-def resolve_short_link(slug):
-    with _connect() as db:
-        row = db.execute("SELECT token FROM short_links WHERE slug = ?", (slug,)).fetchone()
-        return row["token"] if row else None
 
 
 def save_channel_file(code, owner_id, filename, file_id, message_id=None):
