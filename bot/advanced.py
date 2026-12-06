@@ -64,7 +64,8 @@ def initialize_advanced_storage(db, postgres=False):
     for name, kind in [
         ("password_hash", "TEXT"), ("max_downloads", "BIGINT"),
         ("description", "TEXT NOT NULL DEFAULT ''"), ("sha256", "TEXT"),
-        ("public_slug", "TEXT"), ("mime_details", "TEXT NOT NULL DEFAULT ''")
+        ("public_slug", "TEXT"), ("mime_details", "TEXT NOT NULL DEFAULT ''"),
+        ("metadata_json", "TEXT NOT NULL DEFAULT '{}'")
     ]:
         if postgres:
             db.execute(f"ALTER TABLE files ADD COLUMN IF NOT EXISTS {name} {kind}")
