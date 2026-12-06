@@ -57,10 +57,13 @@ def initialize_advanced_storage(db, postgres=False):
         ("description", "TEXT NOT NULL DEFAULT ''"), ("sha256", "TEXT"),
         ("public_slug", "TEXT"), ("mime_details", "TEXT NOT NULL DEFAULT ''")
     ]:
-        try:
-            db.execute(f"ALTER TABLE files ADD COLUMN {name} {kind}")
-        except Exception:
-            pass
+        if postgres:
+            db.execute(f"ALTER TABLE files ADD COLUMN IF NOT EXISTS {name} {kind}")
+        else:
+            try:
+                db.execute(f"ALTER TABLE files ADD COLUMN {name} {kind}")
+            except Exception:
+                pass
 
 
 def ensure_account(user_id):
