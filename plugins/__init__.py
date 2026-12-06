@@ -21,7 +21,7 @@ def load_plugins(dispatcher):
         if not item.name.startswith("_")
     )
     # Keep the fallback handler last; user plugins are loaded after built-ins.
-    priority = {"core": 0, "files": 1, "uploads": 2}
+    priority = {"core": 0, "files": 1, "uploads": 99}
     modules.sort(key=lambda name: (priority.get(name, 10), name))
     loaded = []
     for module_name in modules:
