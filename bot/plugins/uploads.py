@@ -18,6 +18,7 @@ from bot.config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, 
 from bot.i18n import t
 from bot.storage import add_file, count_user_files, get_setting, find_file_by_sha256, set_file_sha256, set_file_metadata
 from bot.metadata import extract_metadata
+from bot.security import scan_file
 from bot.advanced import account_can_upload, ensure_account, is_blocked, log_activity, rate_limit, reward_referral_on_first_upload
 
 PLUGIN_NAME = "Upload handler"
@@ -219,6 +220,11 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
         if not TELEGRAM_API_BASE and actual_size > 20 * 1024 * 1024:
             destination.unlink(missing_ok=True)
             await status.edit_text(t(callback.from_user.id, "cloud_limit"))
+            return
+        scan_result = await asyncio.to_thread(scan_file, destination)
+        if scan_result["status"] != "clean" and scan_result["status"] != "disabled":
+            destination.unlink(missing_ok=True)
+            await status.edit_text(t(callback.from_user.id, "malware_blocked"))
             return
         account_check = account_can_upload(callback.from_user.id, actual_size)
         if not account_check["ok"]:
