@@ -47,10 +47,13 @@ def initialize_storage():
             size BIGINT NOT NULL, mime_type TEXT, created_at TEXT NOT NULL,
             downloads BIGINT NOT NULL DEFAULT 0, expires_at TEXT
         )""")
-        try:
-            db.execute("ALTER TABLE files ADD COLUMN expires_at TEXT")
-        except Exception:
-            pass
+        if _IS_POSTGRES:
+            db.execute("ALTER TABLE files ADD COLUMN IF NOT EXISTS expires_at TEXT")
+        else:
+            try:
+                db.execute("ALTER TABLE files ADD COLUMN expires_at TEXT")
+            except sqlite3.OperationalError:
+                pass
         db.execute("CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner_id, created_at)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_files_expiry ON files(expires_at)")
         db.execute("""CREATE TABLE IF NOT EXISTS bot_settings (
