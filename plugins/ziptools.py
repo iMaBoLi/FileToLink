@@ -64,6 +64,7 @@ async def make_zip(callback: CallbackQuery):
         await callback.answer("فایل‌های انتخاب‌شده دیگر موجود نیستند.", show_alert=True)
         return
 
+    await callback.answer("ساخت ZIP شروع شد.")
     status = await callback.message.answer(f"⏳ در حال ساخت ZIP از {len(records)} فایل...")
     archive_token = secrets.token_urlsafe(18)
     destination = STORAGE_DIR / archive_token
@@ -109,4 +110,3 @@ async def make_zip(callback: CallbackQuery):
         destination.unlink(missing_ok=True)
         log.exception("ZIP creation failed for user %s", callback.from_user.id)
         await status.edit_text("❌ ساخت ZIP ناموفق بود؛ فایل‌های اصلی بدون تغییر باقی موندند.")
-    await callback.answer()
