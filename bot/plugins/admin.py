@@ -24,6 +24,7 @@ def panel_keyboard(user_id):
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=t(user_id, "admin_stats"), callback_data="admin:stats"),
          InlineKeyboardButton(text=t(user_id, "admin_files"), callback_data="admin:files")],
+        [InlineKeyboardButton(text=t(user_id, "admin_users"), callback_data="admin:users")],
         [InlineKeyboardButton(text=t(user_id, "admin_size"), callback_data="admin:size"),
          InlineKeyboardButton(text=t(user_id, "admin_ttl"), callback_data="admin:ttl")],
         [InlineKeyboardButton(text=t(user_id, "admin_userlimit"), callback_data="admin:userlimit"),
@@ -57,9 +58,38 @@ async def admin_stats(callback: CallbackQuery):
     if not admin_only(callback):
         await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
-    data = get_admin_stats()
+    data = get_global_dashboard_stats()
+    totals = data["totals"]
     ttl = int(get_setting("file_ttl_seconds", "3600"))
-    await callback.message.answer(t(callback.from_user.id, "admin_stats_text", users=data["users"], files=data["files"], bytes=f"{data['bytes'] / (1024 ** 3):.2f}", downloads=data["downloads"], minutes=ttl // 60))
+    base = t(callback.from_user.id, "admin_stats_text", users=totals["users"], files=totals["files"], bytes=f"{totals['bytes'] / (1024 ** 3):.2f}", downloads=totals["downloads"], minutes=ttl // 60)
+    plans = " · ".join(f"{row['plan']}: {row['users']}" for row in data["plans"]) or "—"
+    types = " · ".join(f"{key}: {value['count']}" for key, value in sorted(data["by_type"].items(), key=lambda item: item[1]["count"], reverse=True)[:8]) or "—"
+    extended = t(callback.from_user.id, "admin_stats_extended",
+                 profiles=data["known_profiles"], average=_format_admin_size(totals["average_size"]),
+                 plans=plans, types=types)
+    await callback.message.answer(base + "\\n\\n" + extended)
+    await callback.answer()
+
+
+@router.callback_query(F.data == "admin:users")
+async def admin_users_panel(callback: CallbackQuery):
+    if not admin_only(callback):
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
+        return
+    rows = list_admin_users(15)
+    if not rows:
+        await callback.message.answer(t(callback.from_user.id, "admin_users_empty"))
+        await callback.answer()
+        return
+    lines = [t(callback.from_user.id, "admin_users_title")]
+    for row in rows:
+        name = " ".join(x for x in [row.get("first_name"), row.get("last_name")] if x) or "—"
+        username = "@" + row["username"] if row.get("username") else "—"
+        lines.append(t(callback.from_user.id, "admin_user_item", user_id=row["user_id"],
+                       name=name, username=username, plan=row["plan"], files=row["file_count"],
+                       size=_format_admin_size(row["used_bytes"]), downloads=row["downloads"]))
+    lines.append(t(callback.from_user.id, "admin_users_hint"))
+    await callback.message.answer("\\n".join(lines))
     await callback.answer()
 
 
