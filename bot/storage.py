@@ -78,6 +78,15 @@ def initialize_storage():
             full_name TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending',
             created_at TEXT NOT NULL
         )""")
+        if _IS_POSTGRES:
+            db.execute("ALTER TABLE subscription_requests ADD COLUMN IF NOT EXISTS coupon_code TEXT")
+            db.execute("ALTER TABLE subscription_requests ADD COLUMN IF NOT EXISTS discount_percent INTEGER NOT NULL DEFAULT 0")
+        else:
+            for column, definition in [("coupon_code", "TEXT"), ("discount_percent", "INTEGER NOT NULL DEFAULT 0")]:
+                try:
+                    db.execute(f"ALTER TABLE subscription_requests ADD COLUMN {column} {definition}")
+                except sqlite3.OperationalError:
+                    pass
         db.execute("""CREATE TABLE IF NOT EXISTS channel_saved_files (
             code TEXT PRIMARY KEY, owner_id BIGINT NOT NULL, filename TEXT NOT NULL,
             file_id TEXT NOT NULL, message_id BIGINT, created_at TEXT NOT NULL
