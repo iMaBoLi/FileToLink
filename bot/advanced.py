@@ -204,3 +204,35 @@ def set_public_slug(token, owner_id, slug):
                               (slug, token, int(owner_id))).rowcount > 0
         except Exception:
             return False
+
+
+
+def register_referral(inviter_id, invitee_id):
+    inviter_id, invitee_id = int(inviter_id), int(invitee_id)
+    if inviter_id == invitee_id or inviter_id <= 0 or invitee_id <= 0:
+        return False
+    ensure_account(inviter_id)
+    ensure_account(invitee_id)
+    with _connect() as db:
+        cursor = db.execute("""INSERT INTO referrals(inviter_id,invitee_id,reward_granted,created_at)
+            VALUES (?,?,0,?) ON CONFLICT(invitee_id) DO NOTHING""",
+            (inviter_id, invitee_id, _now().isoformat()))
+        if cursor.rowcount:
+            db.execute("UPDATE user_accounts SET referred_by=? WHERE user_id=? AND referred_by IS NULL",
+                       (inviter_id, invitee_id))
+            return True
+    return False
+
+
+def reward_referral_on_first_upload(invitee_id, bonus_bytes=100 * 1024 * 1024):
+    with _connect() as db:
+        row = db.execute("SELECT inviter_id,reward_granted FROM referrals WHERE invitee_id=?",
+                         (int(invitee_id),)).fetchone()
+        if not row or row["reward_granted"]:
+            return False
+        inviter_id = int(row["inviter_id"])
+        db.execute("UPDATE user_accounts SET storage_limit=storage_limit+? WHERE user_id IN (?,?)",
+                   (int(bonus_bytes), inviter_id, int(invitee_id)))
+        db.execute("UPDATE referrals SET reward_granted=1 WHERE invitee_id=? AND reward_granted=0",
+                   (int(invitee_id),))
+        return True
