@@ -90,7 +90,7 @@ async def make_zip(callback: CallbackQuery):
                     archive.write(path, arcname=candidate)
         await asyncio.to_thread(build_archive)
         size = destination.stat().st_size
-        filename = f"FileToLink_{len(records)}_files.zip"
+        filename = t(callback.from_user.id, "zip_filename", count=len(records))
         add_file(archive_token, callback.from_user.id, filename, size, "application/zip")
         base_url = get_base_url()
         if base_url:
