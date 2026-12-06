@@ -29,6 +29,10 @@ async def main():
         "Started with %d plugins: %s", len(active_plugins), ", ".join(active_plugins)
     )
 
+    # Polling and webhooks cannot be active at the same time.
+    # Remove any previously configured webhook without discarding pending updates.
+    await bot.delete_webhook()
+
     server = uvicorn.Server(
         uvicorn.Config(web, host=HOST, port=PORT, log_level="info")
     )
