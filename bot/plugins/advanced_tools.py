@@ -11,6 +11,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from bot.config import STORAGE_DIR, get_base_url
+from bot.storage import file_path
 from bot.i18n import t
 from bot.storage import add_file, get_owned_file
 from bot.advanced import account_can_upload, log_activity
@@ -27,7 +28,7 @@ def _new_output(user_id, source, filename, mime):
         source.unlink(missing_ok=True)
         raise ValueError("quota")
     token = secrets.token_urlsafe(18)
-    destination = STORAGE_DIR / token
+    destination = file_path(token, filename, create=True)
     source.replace(destination)
     add_file(token, user_id, filename, size, mime)
     log_activity(user_id, "tool_output", filename)
@@ -45,7 +46,7 @@ async def extract_zip(message: Message):
     if not record:
         await message.answer(t(message.from_user.id, "zip_missing"))
         return
-    source = STORAGE_DIR / record["token"]
+    source = file_path(record["token"], record["filename"])
     output = STORAGE_DIR / (secrets.token_urlsafe(12) + ".zip")
     try:
         def extract_to_archive():
@@ -131,7 +132,7 @@ async def video_thumbnail(message: Message):
         return
     output = STORAGE_DIR / (secrets.token_urlsafe(12) + ".jpg")
     try:
-        await asyncio.to_thread(subprocess.run, ["ffmpeg", "-y", "-ss", "00:00:02", "-i", str(STORAGE_DIR / record["token"]), "-frames:v", "1", "-q:v", "3", str(output)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        await asyncio.to_thread(subprocess.run, ["ffmpeg", "-y", "-ss", "00:00:02", "-i", str(file_path(record["token"], record["filename"])), "-frames:v", "1", "-q:v", "3", str(output)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         url = _new_output(message.from_user.id, output, Path(record["filename"]).stem + "_thumbnail.jpg", "image/jpeg")
         await message.answer(t(message.from_user.id, "thumb_done", url=url))
     except Exception:
