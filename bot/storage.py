@@ -267,3 +267,11 @@ def find_file_by_sha256(sha256):
 def set_file_sha256(token, sha256):
     with _connect() as db:
         return db.execute("UPDATE files SET sha256 = ? WHERE token = ?", (sha256, token)).rowcount > 0
+
+
+
+def try_increment_download(token):
+    with _connect() as db:
+        return db.execute("""UPDATE files SET downloads = downloads + 1
+            WHERE token = ? AND (max_downloads IS NULL OR max_downloads <= 0 OR downloads < max_downloads)""",
+            (token,)).rowcount == 1
