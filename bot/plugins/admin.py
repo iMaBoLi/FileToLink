@@ -9,7 +9,7 @@ from bot.storage import (
     delete_file, get_admin_stats, get_setting, get_subscription_request,
     set_setting, update_subscription_request,
 )
-from bot.advanced import set_account_plan, create_coupon, block_user, unblock_user, list_pending_reports, update_report_status, list_backup_runs
+from bot.advanced import set_account_plan, create_coupon, block_user, unblock_user, list_pending_reports, update_report_status, list_backup_runs, list_activity_logs
 from bot.backup import run_backup
 
 PLUGIN_NAME = "Admin panel"
@@ -398,3 +398,24 @@ async def backups_command(message: Message):
                        id=row["id"], status=row["status"],
                        details=row["details"][:120], created=row["created_at"]))
     await message.answer("\n".join(lines))
+
+
+@router.message(Command("activity"))
+async def activity_command(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split()
+    if len(parts) > 2 or (len(parts) == 2 and not parts[1].isdigit()):
+        await message.answer(t(message.from_user.id, "activity_usage"))
+        return
+    user_id = int(parts[1]) if len(parts) == 2 else None
+    rows = list_activity_logs(user_id, 20)
+    if not rows:
+        await message.answer(t(message.from_user.id, "activity_empty"))
+        return
+    lines = [t(message.from_user.id, "activity_title")]
+    for row in rows:
+        lines.append(t(message.from_user.id, "activity_item",
+                       id=row["id"], user_id=row["user_id"], action=row["action"],
+                       details=row["details"][:120], created=row["created_at"]))
+    await message.answer("\\n".join(lines))
