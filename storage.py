@@ -50,6 +50,24 @@ def list_user_files(owner_id: int, limit: int = 10):
         return [dict(row) for row in rows]
 
 
+def get_owned_file(token: str, owner_id: int):
+    with _connect() as db:
+        row = db.execute(
+            "SELECT * FROM files WHERE token = ? AND owner_id = ?",
+            (token, owner_id),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def rename_file(token: str, owner_id: int, filename: str) -> bool:
+    with _connect() as db:
+        cursor = db.execute(
+            "UPDATE files SET filename = ? WHERE token = ? AND owner_id = ?",
+            (filename, token, owner_id),
+        )
+        return cursor.rowcount > 0
+
+
 def count_user_files(owner_id: int) -> int:
     with _connect() as db:
         return db.execute("SELECT COUNT(*) FROM files WHERE owner_id = ?", (owner_id,)).fetchone()[0]
