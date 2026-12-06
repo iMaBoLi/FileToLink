@@ -1,21 +1,17 @@
 import re
 from urllib.parse import quote
 
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
-from aiogram.types import Message
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from config import get_base_url
 from storage import (
-    count_user_files,
-    delete_file,
-    get_owned_file,
-    list_user_files,
-    rename_file,
-    user_stats,
+    delete_file, get_owned_file, list_user_files, rename_file, user_stats,
 )
 
 PLUGIN_NAME = "File manager"
+router = Router(name="files")
 
 
 def format_size(size: int) -> str:
@@ -30,7 +26,16 @@ def valid_token(token: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9_-]{10,80}", token))
 
 
-router = Router(name="files")
+def files_keyboard(rows):
+    buttons = []
+    for item in rows:
+        buttons.append([
+            InlineKeyboardButton(text=f"➕ ZIP: {item['filename'][:24]}", callback_data=f"zip:add:{item['token']}"),
+            InlineKeyboardButton(text="ℹ️ جزئیات", callback_data=f"file:info:{item['token']}")
+        ])
+    buttons.append([InlineKeyboardButton(text="🗜 ساخت ZIP", callback_data="zip:make"),
+                    InlineKeyboardButton(text="🧹 پاک‌کردن انتخاب", callback_data="zip:clear")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
 @router.message(Command("myfiles"))
@@ -45,8 +50,7 @@ async def my_files(message: Message):
         lines.append(f"• {item['filename']} ({format_size(item['size'])})")
         if base_url:
             lines.append(f"{base_url}/d/{item['token']}/{quote(item['filename'])}")
-        lines.append(f"شناسه: {item['token']}")
-    await message.answer("\n".join(lines))
+    await message.answer("\n".join(lines), reply_markup=files_keyboard(rows))
 
 
 @router.message(Command("stats"))
@@ -58,6 +62,21 @@ async def stats(message: Message):
         f"حجم کل: {format_size(data['bytes']) if data['bytes'] else '0 KB'}\n"
         f"تعداد دانلودها: {data['downloads']}"
     )
+
+
+@router.callback_query(F.data.startswith("file:info:"))
+async def file_info_callback(callback):
+    token = callback.data.rsplit(":", 1)[1]
+    item = get_owned_file(token, callback.from_user.id)
+    if not item:
+        await callback.answer("فایل پیدا نشد.", show_alert=True)
+        return
+    await callback.message.answer(
+        f"📄 {item['filename']}\nحجم: {format_size(item['size'])}\n"
+        f"نوع: {item.get('mime_type') or 'نامشخص'}\nدانلودها: {item['downloads']}\n"
+        f"شناسه: {item['token']}\nثبت: {item['created_at']}"
+    )
+    await callback.answer()
 
 
 @router.message(Command("delete"))
@@ -83,13 +102,9 @@ async def file_info(message: Message):
         await message.answer("فایلی با این شناسه در حساب تو پیدا نشد.")
         return
     await message.answer(
-        f"جزئیات فایل 📄\n\n"
-        f"نام: {item['filename']}\n"
-        f"حجم: {format_size(item['size'])}\n"
-        f"نوع: {item.get('mime_type') or 'نامشخص'}\n"
-        f"دانلودها: {item['downloads']}\n"
-        f"زمان ثبت: {item['created_at']}\n"
-        f"شناسه: {item['token']}"
+        f"جزئیات فایل 📄\n\nنام: {item['filename']}\nحجم: {format_size(item['size'])}\n"
+        f"نوع: {item.get('mime_type') or 'نامشخص'}\nدانلودها: {item['downloads']}\n"
+        f"زمان ثبت: {item['created_at']}\nشناسه: {item['token']}"
     )
 
 
@@ -100,7 +115,7 @@ async def rename(message: Message):
         await message.answer("فرمت صحیح: /rename TOKEN نام_جدید")
         return
     new_name = parts[2].strip()
-    if not new_name or len(new_name) > 180 or any(ch in new_name for ch in "/\\\\"):
+    if not new_name or len(new_name) > 180 or any(ch in new_name for ch in "/\\"):
         await message.answer("نام فایل معتبر نیست (حداکثر ۱۸۰ نویسه و بدون / یا \\).")
         return
     if not rename_file(parts[1].strip(), message.from_user.id, new_name):
