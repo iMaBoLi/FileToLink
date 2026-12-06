@@ -8,13 +8,23 @@ import uvicorn
 
 from config import BOT_TOKEN, HOST, PORT, STORAGE_DIR, TELEGRAM_API_BASE
 from plugins import load_plugins
-from storage import initialize_storage
+from storage import delete_file, initialize_storage, list_expired_files
 from web import web
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
+
+
+async def cleanup_expired_files():
+    while True:
+        try:
+            for token in list_expired_files():
+                delete_file(token)
+        except Exception:
+            logging.getLogger("filetolink.cleanup").exception("Expired-file cleanup failed")
+        await asyncio.sleep(60)
 
 
 async def main():
@@ -43,6 +53,7 @@ async def main():
         bot = Bot(BOT_TOKEN, session=session)
     else:
         bot = Bot(BOT_TOKEN)
+    cleanup_task = asyncio.create_task(cleanup_expired_files())
     dp = Dispatcher()
     active_plugins = load_plugins(dp)
     logging.getLogger("filetolink").info(
@@ -59,6 +70,7 @@ async def main():
     try:
         await asyncio.gather(server.serve(), dp.start_polling(bot))
     finally:
+        cleanup_task.cancel()
         await bot.session.close()
 
 
