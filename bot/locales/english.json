@@ -227,5 +227,15 @@
   "activity_usage": "Usage: /activity or /activity USER_ID",
   "activity_empty": "No activity records found.",
   "activity_title": "Recent activity:",
-  "activity_item": "#{id} | user: {user_id} | {action} | {created}\n{details}"
+  "activity_item": "#{id} | user: {user_id} | {action} | {created}\n{details}",
+  "file_token": "File token: {token}",
+  "formats_all": "Enable all formats",
+  "formats_all_saved": "All file formats are enabled.",
+  "admin_users_title": "👥 Registered users",
+  "admin_users_empty": "No users found.",
+  "admin_user_item": "{name} | {username}\nID: {user_id} | Plan: {plan}\nFiles: {files} | Storage: {size} | Downloads: {downloads}",
+  "admin_user_usage": "Usage: /user USER_ID",
+  "admin_user_missing": "No information found for this user.",
+  "admin_user_detail": "👤 User details\n\nName: {name}\nUsername: {username}\nID: {user_id}\nPlan: {plan}\nLanguage: {language}\nTelegram Premium: {premium}\n\nFiles: {files}\nUsed storage: {size}\nDownloads: {downloads}\nStorage quota: {storage}\nPer-file limit: {file_limit}\nFile count limit: {count_limit}\nRegistered: {created}\nLast seen: {last_seen}",
+  "password_policy": "Password must be 10–128 characters and contain at least one letter and one number."
 }
