@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from config import DATABASE_URL, DATABASE_PATH, STORAGE_DIR
@@ -9,8 +9,6 @@ _IS_POSTGRES = bool(DATABASE_URL)
 
 
 class _Connection:
-    """Small adapter so the storage layer works with SQLite and PostgreSQL."""
-
     def __init__(self, connection, postgres: bool):
         self.connection = connection
         self.postgres = postgres
@@ -32,198 +30,194 @@ def _connect():
     if _IS_POSTGRES:
         import psycopg
         from psycopg.rows import dict_row
-
         url = DATABASE_URL
         if url.startswith("postgres://"):
             url = "postgresql://" + url[len("postgres://"):]
-        connection = psycopg.connect(url, row_factory=dict_row)
-        return _Connection(connection, postgres=True)
-
+        return _Connection(psycopg.connect(url, row_factory=dict_row), True)
     connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
-    return _Connection(connection, postgres=False)
+    return _Connection(connection, False)
 
 
 def initialize_storage():
     STORAGE_DIR.mkdir(parents=True, exist_ok=True)
     with _connect() as db:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS files (
-                token TEXT PRIMARY KEY,
-                owner_id BIGINT NOT NULL,
-                filename TEXT NOT NULL,
-                size BIGINT NOT NULL,
-                mime_type TEXT,
-                created_at TEXT NOT NULL,
-                downloads BIGINT NOT NULL DEFAULT 0
-            )
-        """)
-        db.execute(
-            "CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner_id, created_at)"
-        )
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS bot_settings (
-                key TEXT PRIMARY KEY,
-                value TEXT NOT NULL
-            )
-        """)
+        db.execute("""CREATE TABLE IF NOT EXISTS files (
+            token TEXT PRIMARY KEY, owner_id BIGINT NOT NULL, filename TEXT NOT NULL,
+            size BIGINT NOT NULL, mime_type TEXT, created_at TEXT NOT NULL,
+            downloads BIGINT NOT NULL DEFAULT 0, expires_at TEXT
+        )""")
+        try:
+            db.execute("ALTER TABLE files ADD COLUMN expires_at TEXT")
+        except Exception:
+            pass
+        db.execute("CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner_id, created_at)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_files_expiry ON files(expires_at)")
+        db.execute("""CREATE TABLE IF NOT EXISTS bot_settings (
+            key TEXT PRIMARY KEY, value TEXT NOT NULL
+        )""")
         request_id_type = "BIGSERIAL PRIMARY KEY" if _IS_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
-        db.execute(f"""
-            CREATE TABLE IF NOT EXISTS subscription_requests (
-                id {request_id_type},
-                user_id BIGINT NOT NULL,
-                username TEXT NOT NULL DEFAULT '',
-                full_name TEXT NOT NULL DEFAULT '',
-                status TEXT NOT NULL DEFAULT 'pending',
-                created_at TEXT NOT NULL
-            )
-        """)
+        db.execute(f"""CREATE TABLE IF NOT EXISTS subscription_requests (
+            id {request_id_type}, user_id BIGINT NOT NULL, username TEXT NOT NULL DEFAULT '',
+            full_name TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending',
+            created_at TEXT NOT NULL
+        )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS short_links (
+            slug TEXT PRIMARY KEY, token TEXT NOT NULL, created_at TEXT NOT NULL
+        )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS channel_saved_files (
+            code TEXT PRIMARY KEY, owner_id BIGINT NOT NULL, filename TEXT NOT NULL,
+            file_id TEXT NOT NULL, message_id BIGINT, created_at TEXT NOT NULL
+        )""")
 
 
-def add_file(token: str, owner_id: int, filename: str, size: int, mime_type: str | None):
+def add_file(token, owner_id, filename, size, mime_type):
+    created = datetime.now(timezone.utc)
+    expiry = created + timedelta(seconds=max(60, int(get_setting("file_ttl_seconds", "3600"))))
     with _connect() as db:
         db.execute(
-            "INSERT INTO files(token, owner_id, filename, size, mime_type, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (token, owner_id, filename, size, mime_type, datetime.now(timezone.utc).isoformat()),
+            "INSERT INTO files(token, owner_id, filename, size, mime_type, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (token, owner_id, filename, size, mime_type, created.isoformat(), expiry.isoformat()),
         )
 
 
-def get_file(token: str):
+def get_file(token):
     with _connect() as db:
         row = db.execute("SELECT * FROM files WHERE token = ?", (token,)).fetchone()
         return dict(row) if row else None
 
 
-def list_user_files(owner_id: int, limit: int = 10):
+def list_user_files(owner_id, limit=10):
     with _connect() as db:
-        rows = db.execute(
-            "SELECT * FROM files WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?",
-            (owner_id, limit),
-        ).fetchall()
+        rows = db.execute("SELECT * FROM files WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?", (owner_id, limit)).fetchall()
         return [dict(row) for row in rows]
 
 
-def get_owned_file(token: str, owner_id: int):
+def get_owned_file(token, owner_id):
     with _connect() as db:
-        row = db.execute(
-            "SELECT * FROM files WHERE token = ? AND owner_id = ?",
-            (token, owner_id),
-        ).fetchone()
+        row = db.execute("SELECT * FROM files WHERE token = ? AND owner_id = ?", (token, owner_id)).fetchone()
         return dict(row) if row else None
 
 
-def rename_file(token: str, owner_id: int, filename: str) -> bool:
+def rename_file(token, owner_id, filename):
     with _connect() as db:
-        cursor = db.execute(
-            "UPDATE files SET filename = ? WHERE token = ? AND owner_id = ?",
-            (filename, token, owner_id),
-        )
-        return cursor.rowcount > 0
+        return db.execute("UPDATE files SET filename = ? WHERE token = ? AND owner_id = ?", (filename, token, owner_id)).rowcount > 0
 
 
-def count_user_files(owner_id: int) -> int:
+def count_user_files(owner_id):
     with _connect() as db:
-        row = db.execute(
-            "SELECT COUNT(*) AS count FROM files WHERE owner_id = ?", (owner_id,)
-        ).fetchone()
+        row = db.execute("SELECT COUNT(*) AS count FROM files WHERE owner_id = ?", (owner_id,)).fetchone()
         return int(row["count"])
 
 
-def user_stats(owner_id: int):
+def user_stats(owner_id):
     with _connect() as db:
-        row = db.execute(
-            "SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes, "
-            "COALESCE(SUM(downloads), 0) AS downloads FROM files WHERE owner_id = ?",
-            (owner_id,),
-        ).fetchone()
+        row = db.execute("SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes, COALESCE(SUM(downloads), 0) AS downloads FROM files WHERE owner_id = ?", (owner_id,)).fetchone()
         return dict(row)
 
 
-def delete_file(token: str, owner_id: int) -> bool:
+def delete_file(token, owner_id=None):
     with _connect() as db:
-        row = db.execute(
-            "SELECT token FROM files WHERE token = ? AND owner_id = ?",
-            (token, owner_id),
-        ).fetchone()
-        if not row:
-            return False
-        db.execute(
-            "DELETE FROM files WHERE token = ? AND owner_id = ?",
-            (token, owner_id),
-        )
+        if owner_id is None:
+            row = db.execute("SELECT token FROM files WHERE token = ?", (token,)).fetchone()
+            if not row:
+                return False
+            db.execute("DELETE FROM files WHERE token = ?", (token,))
+        else:
+            row = db.execute("SELECT token FROM files WHERE token = ? AND owner_id = ?", (token, owner_id)).fetchone()
+            if not row:
+                return False
+            db.execute("DELETE FROM files WHERE token = ? AND owner_id = ?", (token, owner_id))
+        db.execute("DELETE FROM short_links WHERE token = ?", (token,))
     (STORAGE_DIR / token).unlink(missing_ok=True)
     return True
 
 
-def increment_download(token: str):
+def list_expired_files(now=None, limit=500):
+    now = (now or datetime.now(timezone.utc)).isoformat()
     with _connect() as db:
-        db.execute(
-            "UPDATE files SET downloads = downloads + 1 WHERE token = ?",
-            (token,),
-        )
+        rows = db.execute("SELECT token FROM files WHERE expires_at IS NOT NULL AND expires_at <= ? LIMIT ?", (now, limit)).fetchall()
+        return [row["token"] for row in rows]
 
 
-def get_setting(key: str, default: str = "") -> str:
+def increment_download(token):
+    with _connect() as db:
+        db.execute("UPDATE files SET downloads = downloads + 1 WHERE token = ?", (token,))
+
+
+def get_setting(key, default=""):
     with _connect() as db:
         row = db.execute("SELECT value FROM bot_settings WHERE key = ?", (key,)).fetchone()
         return row["value"] if row else default
 
 
-def set_setting(key: str, value: str):
+def set_setting(key, value):
     with _connect() as db:
-        db.execute(
-            "INSERT INTO bot_settings(key, value) VALUES (?, ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (key, str(value)),
-        )
+        db.execute("INSERT INTO bot_settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, str(value)))
 
 
-def create_subscription_request(user_id: int, username: str, full_name: str) -> int:
+def create_subscription_request(user_id, username, full_name):
     with _connect() as db:
-        query = (
-            "INSERT INTO subscription_requests(user_id, username, full_name, status, created_at) "
-            "VALUES (?, ?, ?, 'pending', ?)"
-        )
+        query = "INSERT INTO subscription_requests(user_id, username, full_name, status, created_at) VALUES (?, ?, ?, 'pending', ?)"
         params = (user_id, username, full_name, datetime.now(timezone.utc).isoformat())
         if _IS_POSTGRES:
-            row = db.execute(query + " RETURNING id", params).fetchone()
-            return int(row["id"])
-        cursor = db.execute(query, params)
-        return int(cursor.lastrowid)
+            return int(db.execute(query + " RETURNING id", params).fetchone()["id"])
+        return int(db.execute(query, params).lastrowid)
 
 
-def get_subscription_request(request_id: int):
+def get_subscription_request(request_id):
     with _connect() as db:
-        row = db.execute(
-            "SELECT * FROM subscription_requests WHERE id = ?", (request_id,)
-        ).fetchone()
+        row = db.execute("SELECT * FROM subscription_requests WHERE id = ?", (request_id,)).fetchone()
         return dict(row) if row else None
 
 
-def update_subscription_request(request_id: int, status: str) -> bool:
+def update_subscription_request(request_id, status):
     with _connect() as db:
-        cursor = db.execute(
-            "UPDATE subscription_requests SET status = ? WHERE id = ?",
-            (status, request_id),
-        )
-        return cursor.rowcount > 0
+        return db.execute("UPDATE subscription_requests SET status = ? WHERE id = ?", (status, request_id)).rowcount > 0
 
 
 def get_admin_stats():
     with _connect() as db:
-        row = db.execute(
-            "SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS bytes, "
-            "COALESCE(SUM(downloads), 0) AS downloads, COUNT(DISTINCT owner_id) AS users "
-            "FROM files"
-        ).fetchone()
+        row = db.execute("SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS bytes, COALESCE(SUM(downloads), 0) AS downloads, COUNT(DISTINCT owner_id) AS users FROM files").fetchone()
         return dict(row)
 
 
-def update_file_metadata(token: str, owner_id: int, filename: str, size: int) -> bool:
+def update_file_metadata(token, owner_id, filename, size):
     with _connect() as db:
-        cursor = db.execute(
-            "UPDATE files SET filename = ?, size = ? WHERE token = ? AND owner_id = ?",
-            (filename, size, token, owner_id),
-        )
-        return cursor.rowcount > 0
+        return db.execute("UPDATE files SET filename = ?, size = ? WHERE token = ? AND owner_id = ?", (filename, size, token, owner_id)).rowcount > 0
+
+
+def create_short_link(token):
+    import secrets
+    slug = secrets.token_urlsafe(5).replace("-", "").replace("_", "")[:7]
+    with _connect() as db:
+        db.execute("INSERT INTO short_links(slug, token, created_at) VALUES (?, ?, ?)", (slug, token, datetime.now(timezone.utc).isoformat()))
+    return slug
+
+
+def resolve_short_link(slug):
+    with _connect() as db:
+        row = db.execute("SELECT token FROM short_links WHERE slug = ?", (slug,)).fetchone()
+        return row["token"] if row else None
+
+
+def save_channel_file(code, owner_id, filename, file_id, message_id=None):
+    with _connect() as db:
+        db.execute("INSERT INTO channel_saved_files(code, owner_id, filename, file_id, message_id, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                   (code, owner_id, filename, file_id, message_id, datetime.now(timezone.utc).isoformat()))
+
+
+def get_channel_file(code, owner_id=None):
+    with _connect() as db:
+        if owner_id is None:
+            row = db.execute("SELECT * FROM channel_saved_files WHERE code = ?", (code,)).fetchone()
+        else:
+            row = db.execute("SELECT * FROM channel_saved_files WHERE code = ? AND owner_id = ?", (code, owner_id)).fetchone()
+        return dict(row) if row else None
+
+
+def delete_channel_file(code, owner_id=None):
+    with _connect() as db:
+        if owner_id is None:
+            return db.execute("DELETE FROM channel_saved_files WHERE code = ?", (code,)).rowcount > 0
+        return db.execute("DELETE FROM channel_saved_files WHERE code = ? AND owner_id = ?", (code, owner_id)).rowcount > 0
