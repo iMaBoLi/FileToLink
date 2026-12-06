@@ -15,6 +15,30 @@ jobs:
           python-version: "3.12"
       - name: Compile Python
         run: python -m compileall -q bot
+      - name: Validate Mini App JavaScript
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.capture = False
+                  self.parts = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script" and not dict(attrs).get("src"):
+                      self.capture = True
+              def handle_endtag(self, tag):
+                  if tag == "script":
+                      self.capture = False
+              def handle_data(self, data):
+                  if self.capture:
+                      self.parts.append(data)
+          parser = Scripts()
+          parser.feed(Path("bot/miniapp/index.html").read_text(encoding="utf-8"))
+          Path("/tmp/miniapp.js").write_text("\\n".join(parser.parts), encoding="utf-8")
+          PY
+          node --check /tmp/miniapp.js
       - name: Validate locale JSON and key parity
         run: |
           python - <<'PY'
