@@ -8,6 +8,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 from bot.config import get_base_url
 from bot.i18n import t
 from bot.storage import delete_file, get_owned_file, list_user_files, rename_file, user_stats
+from bot.advanced import set_file_options, log_activity
 
 PLUGIN_NAME = "File manager"
 router = Router(name="files")
@@ -149,3 +150,31 @@ async def rename(message: Message):
         await message.answer(t(uid, "rename_missing"))
         return
     await message.answer(t(uid, "rename_success"))
+
+
+
+@router.message(Command("fileoptions"))
+async def file_options(message: Message):
+    uid = message.from_user.id
+    parts = (message.text or "").split(maxsplit=4)
+    if len(parts) < 4 or not valid_token(parts[1]) or not parts[2].isdigit() or not parts[3].isdigit():
+        await message.answer("استفاده: /fileoptions TOKEN EXPIRY_SECONDS MAX_DOWNLOADS [PASSWORD]؛ برای دائمی بودن انقضا صفر و برای نامحدود بودن دانلود صفر وارد کن.")
+        return
+    token = parts[1]
+    if not get_owned_file(token, uid):
+        await message.answer(t(uid, "delete_missing"))
+        return
+    from datetime import datetime, timedelta, timezone
+    seconds = int(parts[2])
+    if seconds < 0 or seconds > 31536000:
+        await message.answer("زمان انقضا باید بین صفر تا یک سال باشد.")
+        return
+    expiry = None if seconds == 0 else (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
+    maximum = int(parts[3])
+    if maximum < 0:
+        await message.answer("تعداد دانلود نمی‌تواند منفی باشد.")
+        return
+    password = parts[4] if len(parts) == 5 and parts[4] != "-" else None
+    set_file_options(token, uid, expiry, password, maximum)
+    log_activity(uid, "file_options_updated", token)
+    await message.answer("تنظیمات لینک به‌روزرسانی شد.")
