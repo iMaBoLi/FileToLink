@@ -174,9 +174,19 @@ def get_file(token):
     return record
 
 
-def list_user_files(owner_id, limit=10):
+def list_user_files(owner_id, limit=10, search=None, extension=None, offset=0):
+    query = "SELECT * FROM files WHERE owner_id = ?"
+    params = [int(owner_id)]
+    if search:
+        query += " AND LOWER(filename) LIKE ?"
+        params.append("%" + search.strip().lower() + "%")
+    if extension:
+        query += " AND LOWER(filename) LIKE ?"
+        params.append("%" + (extension if extension.startswith(".") else "." + extension).lower())
+    query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
+    params.extend([max(1, min(int(limit), 100)), max(0, int(offset))])
     with _connect() as db:
-        rows = db.execute("SELECT * FROM files WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?", (owner_id, limit)).fetchall()
+        rows = db.execute(query, tuple(params)).fetchall()
         return [dict(row) for row in rows]
 
 
@@ -191,8 +201,17 @@ def get_owned_file(token, owner_id):
 
 
 def rename_file(token, owner_id, filename):
+    current = get_owned_file(token, owner_id)
+    if not current:
+        return False
+    old_path = file_path(token, current["filename"])
+    new_path = file_path(token, filename, create=True)
     with _connect() as db:
-        return db.execute("UPDATE files SET filename = ? WHERE token = ? AND owner_id = ?", (filename, token, owner_id)).rowcount > 0
+        changed = db.execute("UPDATE files SET filename = ? WHERE token = ? AND owner_id = ?", (filename, token, owner_id)).rowcount > 0
+    if changed and old_path.is_file() and old_path != new_path:
+        new_path.parent.mkdir(parents=True, exist_ok=True)
+        old_path.replace(new_path)
+    return changed
 
 
 def count_user_files(owner_id):
@@ -339,13 +358,31 @@ def list_admin_users(limit=30, search=None):
 
 
 def get_admin_user(user_id):
-    rows = list_admin_users(1, str(int(user_id)))
-    return rows[0] if rows and int(rows[0]["user_id"]) == int(user_id) else None
+    query = """SELECT a.user_id,a.plan,a.storage_limit,a.file_size_limit,a.file_count_limit,a.created_at,
+        p.username,p.first_name,p.last_name,p.language_code,p.is_premium,p.last_seen,
+        COUNT(f.token) AS file_count,COALESCE(SUM(f.size),0) AS used_bytes,
+        COALESCE(SUM(f.downloads),0) AS downloads
+        FROM user_accounts a LEFT JOIN user_profiles p ON p.user_id=a.user_id
+        LEFT JOIN files f ON f.owner_id=a.user_id
+        WHERE a.user_id=?
+        GROUP BY a.user_id,p.username,p.first_name,p.last_name,p.language_code,p.is_premium,p.last_seen"""
+    with _connect() as db:
+        row = db.execute(query, (int(user_id),)).fetchone()
+        return dict(row) if row else None
 
 
 def update_file_metadata(token, owner_id, filename, size):
+    current = get_owned_file(token, owner_id)
+    if not current:
+        return False
+    old_path = file_path(token, current["filename"])
+    new_path = file_path(token, filename, create=True)
     with _connect() as db:
-        return db.execute("UPDATE files SET filename = ?, size = ? WHERE token = ? AND owner_id = ?", (filename, size, token, owner_id)).rowcount > 0
+        changed = db.execute("UPDATE files SET filename = ?, size = ? WHERE token = ? AND owner_id = ?", (filename, size, token, owner_id)).rowcount > 0
+    if changed and old_path.is_file() and old_path != new_path:
+        new_path.parent.mkdir(parents=True, exist_ok=True)
+        old_path.replace(new_path)
+    return changed
 
 
 def save_channel_file(code, owner_id, filename, file_id, message_id=None):
