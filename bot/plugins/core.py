@@ -5,6 +5,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from bot.config import MAX_FILE_SIZE_MB, get_base_url
 from bot.i18n import t
 from bot.storage import get_setting, set_user_language
+from bot.advanced import ensure_account, register_referral
 
 PLUGIN_NAME = "Core commands"
 router = Router(name="core")
@@ -31,6 +32,10 @@ def language_keyboard():
 @router.message(CommandStart())
 async def start(message: Message):
     uid = message.from_user.id
+    ensure_account(uid)
+    start_args = (message.text or "").split(maxsplit=1)
+    if len(start_args) == 2 and start_args[1].startswith("ref_") and start_args[1][4:].isdigit():
+        register_referral(int(start_args[1][4:]), uid)
     max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
     await message.answer(
         f"{t(uid, 'hello')}\n\n{t(uid, 'intro')}\n{t(uid, 'limit', size=max_size_mb)}\n\n{t(uid, 'menu_hint')}",
@@ -64,3 +69,11 @@ async def help_command(message: Message):
 @router.message(Command("plugins"))
 async def plugins_command(message: Message):
     await message.answer(t(message.from_user.id, "plugin_list"))
+
+
+
+@router.message(Command("invite"))
+async def invite_command(message: Message):
+    me = await message.bot.get_me()
+    link = f"https://t.me/{me.username}?start=ref_{message.from_user.id}"
+    await message.answer(f"لینک دعوت اختصاصی تو:\n{link}\nبا اولین آپلود دوستت، ۱۰۰ مگابایت فضای اضافه برای هر دوی شما فعال می‌شود.")
