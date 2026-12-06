@@ -1,0 +1,27 @@
+name: Validate Python and locale files
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python
+        run: python -m compileall -q bot
+      - name: Validate locale JSON and key parity
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          fa = json.loads(Path("bot/locales/farsi.json").read_text(encoding="utf-8"))
+          en = json.loads(Path("bot/locales/english.json").read_text(encoding="utf-8"))
+          assert set(fa) == set(en), (set(fa) - set(en), set(en) - set(fa))
+          print(f"Validated {len(fa)} translation keys")
+          PY
