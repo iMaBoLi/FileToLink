@@ -1,3 +1,4 @@
+import asyncio
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
@@ -8,7 +9,8 @@ from bot.storage import (
     delete_file, get_admin_stats, get_setting, get_subscription_request,
     set_setting, update_subscription_request,
 )
-from bot.advanced import set_account_plan, create_coupon, block_user, unblock_user, list_pending_reports, update_report_status
+from bot.advanced import set_account_plan, create_coupon, block_user, unblock_user, list_pending_reports, update_report_status, list_backup_runs
+from bot.backup import run_backup
 
 PLUGIN_NAME = "Admin panel"
 router = Router(name="admin")
@@ -366,3 +368,33 @@ async def report_done_command(message: Message):
         return
     ok = update_report_status(int(parts[1]), parts[2])
     await message.answer(t(message.from_user.id, "reportdone_saved") if ok else t(message.from_user.id, "reportdone_missing"))
+
+
+@router.message(Command("backupnow"))
+async def backup_now_command(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    try:
+        result = await asyncio.to_thread(run_backup)
+        if result.get("ok"):
+            await message.answer(t(message.from_user.id, "backup_success", key=result["key"]))
+        else:
+            await message.answer(t(message.from_user.id, "backup_not_configured"))
+    except Exception:
+        await message.answer(t(message.from_user.id, "backup_failed"))
+
+
+@router.message(Command("backups"))
+async def backups_command(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    rows = list_backup_runs(10)
+    if not rows:
+        await message.answer(t(message.from_user.id, "backup_history_empty"))
+        return
+    lines = [t(message.from_user.id, "backup_history_title")]
+    for row in rows:
+        lines.append(t(message.from_user.id, "backup_history_item",
+                       id=row["id"], status=row["status"],
+                       details=row["details"][:120], created=row["created_at"]))
+    await message.answer("\\n".join(lines))
