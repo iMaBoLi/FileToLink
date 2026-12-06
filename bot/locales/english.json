@@ -214,5 +214,7 @@
   "coupon_invalid": "This discount code is invalid.",
   "coupon_unavailable": "This coupon has expired or reached its usage limit.",
   "coupon_already_used": "You have already used this coupon on your account.",
-  "subscription_discount": "Applied coupon discount: {percent}%"
+  "subscription_discount": "Applied coupon discount: {percent}%",
+  "metadata_details": "Technical details: {details}",
+  "metadata_entries": "{count} archive entries"
 }
