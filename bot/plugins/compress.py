@@ -72,6 +72,8 @@ async def compress_file(callback: CallbackQuery):
             await callback.answer()
             return
         new_path = file_path(token, new_name, create=True)
+        if new_path != source:
+            source.unlink(missing_ok=True)
         os.replace(temporary, new_path)
         source = new_path
         update_file_metadata(token, callback.from_user.id, new_name, new_size)
