@@ -6,7 +6,7 @@ from aiogram.types import CallbackQuery, FSInputFile, Message
 
 from bot.config import SUPPORT_CHANNEL_ID, STORAGE_DIR
 from bot.i18n import t
-from bot.storage import get_channel_file, get_owned_file, save_channel_file
+from bot.storage import get_channel_file, get_owned_file, save_channel_file, file_path
 
 PLUGIN_NAME = "Support channel archive"
 router = Router(name="channelstore")
@@ -42,7 +42,7 @@ async def save_to_channel(callback: CallbackQuery):
         return
     token = callback.data.rsplit(":", 1)[1]
     record = get_owned_file(token, callback.from_user.id)
-    path = STORAGE_DIR / token
+    path = file_path(token, record["filename"]) if record else STORAGE_DIR / token
     if not record or not path.is_file():
         await callback.answer(t(callback.from_user.id, "channel_file_missing"), show_alert=True)
         return
