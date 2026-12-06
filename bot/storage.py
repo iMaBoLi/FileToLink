@@ -284,3 +284,11 @@ def try_increment_download(token):
         return db.execute("""UPDATE files SET downloads = downloads + 1
             WHERE token = ? AND (max_downloads IS NULL OR max_downloads <= 0 OR downloads < max_downloads)""",
             (token,)).rowcount == 1
+
+
+def set_file_metadata(token, metadata):
+    import json
+    payload = json.dumps(metadata or {}, ensure_ascii=False, separators=(",", ":"))
+    with _connect() as db:
+        return db.execute("UPDATE files SET metadata_json=? WHERE token=?",
+                          (payload, token)).rowcount > 0
