@@ -97,6 +97,7 @@ async def hello(message: Message):
 | /rename TOKEN نام_جدید | تغییر نام |
 | /delete TOKEN | حذف فایل |
 | /plugins | پلاگین‌های فعال |
+| /getfile CODE | دریافت فایل ذخیره‌شده در کانال پشتیبانی |
 | /ping | تست پاسخ‌گویی |
 | /id | شناسه کاربر و گفتگو |
 
