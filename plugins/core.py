@@ -1,6 +1,6 @@
 from aiogram import Router
 from aiogram.filters import Command, CommandStart
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message, ReplyKeyboardRemove
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from config import MAX_FILE_SIZE_MB
 from storage import get_setting
@@ -20,8 +20,6 @@ def main_menu():
 
 @router.message(CommandStart())
 async def start(message: Message):
-    # Remove legacy persistent reply keyboards left by older bot versions.
-    await message.answer("⌨️ منوی قدیمی حذف شد.", reply_markup=ReplyKeyboardRemove())
     max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
     await message.answer(
         "✨ سلام! به FileToLink خوش اومدی. 👋\n\n"
