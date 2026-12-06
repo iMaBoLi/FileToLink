@@ -128,6 +128,17 @@ def file_category(filename):
     return "other", extension
 
 
+def is_extension_allowed(filename):
+    extension = Path(filename or "").suffix.lower()
+    configured = get_setting("allowed_extensions", "*").strip().lower()
+    if configured == "*":
+        return True
+    if configured.startswith("!"):
+        blocked = {item.strip() for item in configured[1:].split(",") if item.strip()}
+        return extension not in blocked
+    return extension in {item.strip() for item in configured.split(",") if item.strip()}
+
+
 def file_path(token, filename=None, create=False):
     if filename is None:
         record = get_file(token)
