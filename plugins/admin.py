@@ -3,6 +3,7 @@ from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from config import ADMIN_ID, MAX_FILE_SIZE_MB
+from i18n import t
 from storage import (
     delete_file, get_admin_stats, get_setting, get_subscription_request,
     set_setting, update_subscription_request, get_user_language,
@@ -19,14 +20,14 @@ def is_admin(user_id):
 def panel_keyboard(user_id):
     en = get_user_language(user_id) == "en"
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📊 General stats" if en else "📊 آمار کلی", callback_data="admin:stats"),
-         InlineKeyboardButton(text="📁 Manage files" if en else "📁 مدیریت فایل‌ها", callback_data="admin:files")],
-        [InlineKeyboardButton(text="📦 Size limit" if en else "📦 سقف حجم", callback_data="admin:size"),
-         InlineKeyboardButton(text="⏱ Retention time" if en else "⏱ زمان نگهداری", callback_data="admin:ttl")],
-        [InlineKeyboardButton(text="👥 Files per user" if en else "👥 سقف فایل هر کاربر", callback_data="admin:userlimit"),
-         InlineKeyboardButton(text="🧾 Allowed formats" if en else "🧾 فرمت‌های مجاز", callback_data="admin:formats")],
-        [InlineKeyboardButton(text="📣 Support channel" if en else "📣 کانال پشتیبانی", callback_data="admin:channel")],
-        [InlineKeyboardButton(text="⚙️ All settings" if en else "⚙️ همه تنظیمات", callback_data="admin:settings")],
+        [InlineKeyboardButton(text=t(user_id, "admin_stats"), callback_data="admin:stats"),
+         InlineKeyboardButton(text=t(user_id, "admin_files"), callback_data="admin:files")],
+        [InlineKeyboardButton(text=t(user_id, "admin_size"), callback_data="admin:size"),
+         InlineKeyboardButton(text=t(user_id, "admin_ttl"), callback_data="admin:ttl")],
+        [InlineKeyboardButton(text=t(user_id, "admin_userlimit"), callback_data="admin:userlimit"),
+         InlineKeyboardButton(text=t(user_id, "admin_formats"), callback_data="admin:formats")],
+        [InlineKeyboardButton(text=t(user_id, "admin_channel"), callback_data="admin:channel")],
+        [InlineKeyboardButton(text=t(user_id, "admin_settings"), callback_data="admin:settings")],
     ])
 
 
@@ -37,22 +38,22 @@ def admin_only(callback):
 @router.message(Command("admin"))
 async def admin_command(message: Message):
     if is_admin(message.from_user.id):
-        await message.answer("🛠 FileToLink Admin Panel" if get_user_language(message.from_user.id) == "en" else "🛠 پنل مدیریت پیشرفته FileToLink", reply_markup=panel_keyboard(message.from_user.id))
+        await message.answer(t(message.from_user.id, "admin_title"), reply_markup=panel_keyboard(message.from_user.id))
 
 
 @router.callback_query(F.data == "admin:open")
 async def open_admin(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی مخصوص مدیر است.", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_only"), show_alert=True)
         return
-    await callback.message.answer("🛠 FileToLink Admin Panel" if get_user_language(callback.from_user.id) == "en" else "🛠 پنل مدیریت پیشرفته FileToLink", reply_markup=panel_keyboard(callback.from_user.id))
+    await callback.message.answer(t(callback.from_user.id, "admin_title"), reply_markup=panel_keyboard(callback.from_user.id))
     await callback.answer()
 
 
 @router.callback_query(F.data == "admin:stats")
 async def admin_stats(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     data = get_admin_stats()
     ttl = int(get_setting("file_ttl_seconds", "3600"))
@@ -68,7 +69,7 @@ async def admin_stats(callback: CallbackQuery):
 @router.callback_query(F.data == "admin:size")
 async def size_menu(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     current = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -77,18 +78,18 @@ async def size_menu(callback: CallbackQuery):
         [InlineKeyboardButton(text="۱ GB", callback_data="admin:setsize:1024"),
          InlineKeyboardButton(text="۲۰۰۰ MB", callback_data="admin:setsize:2000")]
     ])
-    await callback.message.answer(f"حداکثر حجم فعلی: {current} MB\nبرای مقدار دلخواه از /setsize عدد استفاده کن.", reply_markup=keyboard)
+    await callback.message.answer(t(callback.from_user.id, "size_current", size=current), reply_markup=keyboard)
     await callback.answer()
 
 
 @router.callback_query(F.data.startswith("admin:setsize:"))
 async def set_size(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     size = int(callback.data.rsplit(":", 1)[1])
     set_setting("max_file_size_mb", str(size))
-    await callback.message.answer(f"✅ سقف منطقی حجم روی {size} MB تنظیم شد.")
+    await callback.message.answer(t(callback.from_user.id, "size_set", size=size))
     await callback.answer()
 
 
@@ -98,7 +99,7 @@ async def set_custom_size(message: Message):
         return
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2 or not parts[1].isdigit() or not 1 <= int(parts[1]) <= 2000:
-        await message.answer("استفاده: /setsize 350 (بین ۱ تا ۲۰۰۰ مگابایت)")
+        await message.answer(t(message.from_user.id, "size_usage"))
         return
     set_setting("max_file_size_mb", parts[1])
     await message.answer(f"✅ سقف حجم روی {parts[1]} MB تنظیم شد.")
@@ -107,7 +108,7 @@ async def set_custom_size(message: Message):
 @router.callback_query(F.data == "admin:ttl")
 async def ttl_menu(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     current = int(get_setting("file_ttl_seconds", "3600"))
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -117,18 +118,18 @@ async def ttl_menu(callback: CallbackQuery):
          InlineKeyboardButton(text="۲۴ ساعت", callback_data="admin:setttl:86400")],
         [InlineKeyboardButton(text="۷ روز", callback_data="admin:setttl:604800")]
     ])
-    await callback.message.answer(f"زمان فعلی: {current // 60} دقیقه\nمقدار دلخواه: /setttl ثانیه", reply_markup=keyboard)
+    await callback.message.answer(t(callback.from_user.id, "ttl_current", minutes=current // 60), reply_markup=keyboard)
     await callback.answer()
 
 
 @router.callback_query(F.data.startswith("admin:setttl:"))
 async def set_ttl(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     seconds = int(callback.data.rsplit(":", 1)[1])
     set_setting("file_ttl_seconds", str(seconds))
-    await callback.message.answer(f"✅ زمان نگهداری فایل‌های جدید: {seconds // 60} دقیقه")
+    await callback.message.answer(t(callback.from_user.id, "ttl_set", minutes=seconds // 60))
     await callback.answer()
 
 
@@ -138,16 +139,16 @@ async def set_custom_ttl(message: Message):
         return
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2 or not parts[1].isdigit() or not 60 <= int(parts[1]) <= 604800:
-        await message.answer("استفاده: /setttl 3600 (بین ۶۰ تا ۶۰۴۸۰۰ ثانیه)")
+        await message.answer(t(message.from_user.id, "ttl_usage"))
         return
     set_setting("file_ttl_seconds", parts[1])
-    await message.answer(f"✅ زمان نگهداری روی {int(parts[1]) // 60} دقیقه تنظیم شد.")
+    await message.answer(t(message.from_user.id, "ttl_set", minutes=int(parts[1]) // 60))
 
 
 @router.callback_query(F.data == "admin:userlimit")
 async def user_limit_menu(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     current = get_setting("max_files_per_user", "0")
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -158,18 +159,18 @@ async def user_limit_menu(callback: CallbackQuery):
         [InlineKeyboardButton(text="۵۰ فایل", callback_data="admin:setuserlimit:50"),
          InlineKeyboardButton(text="۱۰۰ فایل", callback_data="admin:setuserlimit:100")]
     ])
-    await callback.message.answer(f"محدودیت فعلی: {current}\nمقدار دلخواه: /setuserlimit عدد", reply_markup=keyboard)
+    await callback.message.answer(t(callback.from_user.id, "userlimit_current", limit=current), reply_markup=keyboard)
     await callback.answer()
 
 
 @router.callback_query(F.data.startswith("admin:setuserlimit:"))
 async def set_user_limit(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     value = int(callback.data.rsplit(":", 1)[1])
     set_setting("max_files_per_user", str(value))
-    await callback.message.answer(f"✅ سقف فایل هر کاربر: {value or 'نامحدود'}")
+    await callback.message.answer(t(callback.from_user.id, "userlimit_set", limit=value or ("Unlimited" if get_user_language(callback.from_user.id) == "en" else "نامحدود")))
     await callback.answer()
 
 
@@ -179,19 +180,19 @@ async def set_custom_user_limit(message: Message):
         return
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2 or not parts[1].isdigit() or int(parts[1]) > 10000:
-        await message.answer("استفاده: /setuserlimit 10 (صفر یعنی نامحدود)")
+        await message.answer(t(message.from_user.id, "userlimit_usage"))
         return
     set_setting("max_files_per_user", parts[1])
-    await message.answer("✅ محدودیت تعداد فایل ذخیره شد.")
+    await message.answer(t(message.from_user.id, "userlimit_saved"))
 
 
 @router.callback_query(F.data == "admin:formats")
 async def formats_info(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     current = get_setting("allowed_extensions", "*")
-    await callback.message.answer(f"فرمت‌های فعلی: {current}\nبرای تغییر: /setformats all یا /setformats .pdf,.zip,.mp4")
+    await callback.message.answer(t(callback.from_user.id, "formats_current", formats=current))
     await callback.answer()
 
 
@@ -201,23 +202,23 @@ async def set_formats(message: Message):
         return
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2:
-        await message.answer("نمونه: /setformats all یا /setformats .pdf,.zip,.mp4")
+        await message.answer(t(message.from_user.id, "formats_example"))
         return
     raw = parts[1].strip().lower()
     if raw != "all":
         extensions = [item.strip() for item in raw.split(",") if item.strip()]
         if not extensions or any(not item.startswith(".") or len(item) > 12 for item in extensions):
-            await message.answer("فرمت نامعتبره.")
+            await message.answer(t(message.from_user.id, "formats_invalid"))
             return
         raw = ",".join(sorted(set(extensions)))
     set_setting("allowed_extensions", "*" if raw == "all" else raw)
-    await message.answer("✅ فرمت‌های مجاز ذخیره شد.")
+    await message.answer(t(message.from_user.id, "formats_saved"))
 
 
 @router.callback_query(F.data == "admin:channel")
 async def channel_info(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     from config import SUPPORT_CHANNEL_ID
     await callback.message.answer(
@@ -231,9 +232,9 @@ async def channel_info(callback: CallbackQuery):
 @router.callback_query(F.data == "admin:files")
 async def admin_files(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
-    await callback.message.answer("برای حذف فایل هر کاربر از دستور زیر استفاده کن:\n/admin_delete TOKEN")
+    await callback.message.answer(t(callback.from_user.id, "admin_file_help"))
     await callback.answer()
 
 
@@ -243,18 +244,18 @@ async def admin_delete(message: Message):
         return
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2:
-        await message.answer("استفاده: /admin_delete TOKEN")
+        await message.answer(t(message.from_user.id, "admin_delete_usage"))
         return
     if delete_file(parts[1].strip()):
-        await message.answer("🗑 فایل حذف شد و لینک آن غیرفعال شد.")
+        await message.answer(t(message.from_user.id, "admin_deleted"))
     else:
-        await message.answer("فایل پیدا نشد.")
+        await message.answer(t(message.from_user.id, "file_not_found"))
 
 
 @router.callback_query(F.data == "admin:settings")
 async def settings_info(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     size = get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB))
     formats = get_setting("allowed_extensions", "*")
@@ -273,14 +274,14 @@ async def settings_info(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("admin:req:"))
 async def handle_request(callback: CallbackQuery):
     if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     _, _, request_id, status = callback.data.split(":")
     request = get_subscription_request(int(request_id))
     if not request:
-        await callback.answer("درخواست پیدا نشد.", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "request_not_found"), show_alert=True)
         return
     update_subscription_request(int(request_id), status)
     await callback.message.edit_reply_markup(reply_markup=None)
-    await callback.message.answer(f"وضعیت درخواست #{request_id}: {status}")
-    await callback.answer("ثبت شد.")
+    await callback.message.answer(t(callback.from_user.id, "request_status", id=request_id, status=status))
+    await callback.answer(t(callback.from_user.id, "saved"))
