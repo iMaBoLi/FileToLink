@@ -16,7 +16,8 @@ from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, Inli
 
 from bot.config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
 from bot.i18n import t
-from bot.storage import add_file, count_user_files, get_setting, find_file_by_sha256, set_file_sha256
+from bot.storage import add_file, count_user_files, get_setting, find_file_by_sha256, set_file_sha256, set_file_metadata
+from bot.metadata import extract_metadata
 from bot.advanced import account_can_upload, ensure_account, is_blocked, log_activity, rate_limit, reward_referral_on_first_upload
 
 PLUGIN_NAME = "Upload handler"
@@ -238,6 +239,7 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
                 shutil.copy2(STORAGE_DIR / duplicate_token, destination)
         add_file(token, callback.from_user.id, filename, actual_size, mime_type)
         set_file_sha256(token, digest)
+        set_file_metadata(token, extract_metadata(destination, filename))
         log_activity(callback.from_user.id, "telegram_upload", f"{filename} ({actual_size} bytes)")
         reward_referral_on_first_upload(callback.from_user.id)
         ttl = int(get_setting("file_ttl_seconds", "3600"))
