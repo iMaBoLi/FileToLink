@@ -14,6 +14,7 @@ from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, Inli
 from bot.config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
 from bot.i18n import t
 from bot.storage import add_file, count_user_files, get_setting
+from bot.advanced import account_can_upload, ensure_account, is_blocked, log_activity, rate_limit
 
 PLUGIN_NAME = "Upload handler"
 log = logging.getLogger("filetolink.uploads")
@@ -161,6 +162,18 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
     if not TELEGRAM_API_BASE and expected_size > 20 * 1024 * 1024:
         await callback.answer(t(callback.from_user.id, "local_api_required"), show_alert=True)
         return
+    uid = callback.from_user.id
+    if is_blocked(uid):
+        await callback.answer("حساب کاربری مسدود شده است.", show_alert=True)
+        return
+    if not rate_limit(f"bot-upload:{uid}", 20, 60):
+        await callback.answer("تعداد درخواست‌ها بیش از حد مجاز است.", show_alert=True)
+        return
+    account = ensure_account(uid)
+    account_check = account_can_upload(uid, expected_size)
+    if not account_check["ok"] and (account_check["usage"]["count"] >= account["file_count_limit"] or expected_size > account["file_size_limit"] or account_check["usage"]["bytes"] + expected_size > account["storage_limit"]):
+        await callback.answer("سهمیه پلن شما برای تعداد یا حجم فایل کافی نیست.", show_alert=True)
+        return
     user_limit = int(get_setting("max_files_per_user", str(MAX_FILES_PER_USER)))
     if user_limit and count_user_files(callback.from_user.id) >= user_limit:
         await callback.answer(t(callback.from_user.id, "user_file_limit", count=user_limit), show_alert=True)
@@ -203,7 +216,13 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
             destination.unlink(missing_ok=True)
             await status.edit_text(t(callback.from_user.id, "cloud_limit"))
             return
+        account_check = account_can_upload(callback.from_user.id, actual_size)
+        if not account_check["ok"]:
+            destination.unlink(missing_ok=True)
+            await status.edit_text("سهمیه فضای ذخیره‌سازی یا حجم مجاز پلن شما کافی نیست.")
+            return
         add_file(token, callback.from_user.id, filename, actual_size, mime_type)
+        log_activity(callback.from_user.id, "telegram_upload", f"{filename} ({actual_size} bytes)")
         ttl = int(get_setting("file_ttl_seconds", "3600"))
         base = get_base_url()
         download_url = f"{base}/d/{token}/{quote(filename)}" if base else ""
