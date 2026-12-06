@@ -4,7 +4,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 
 from bot.config import MAX_FILE_SIZE_MB, get_base_url
 from bot.i18n import t
-from bot.storage import get_setting, set_user_language
+from bot.storage import get_setting, set_user_language, upsert_user_profile
 from bot.advanced import ensure_account, register_referral
 
 PLUGIN_NAME = "Core commands"
@@ -33,6 +33,7 @@ def language_keyboard():
 async def start(message: Message):
     uid = message.from_user.id
     ensure_account(uid)
+    upsert_user_profile(uid, message.from_user.username or "", message.from_user.first_name or "", message.from_user.last_name or "", message.from_user.language_code or "", getattr(message.from_user, "is_premium", False))
     start_args = (message.text or "").split(maxsplit=1)
     if len(start_args) == 2 and start_args[1].startswith("ref_") and start_args[1][4:].isdigit():
         register_referral(int(start_args[1][4:]), uid)
