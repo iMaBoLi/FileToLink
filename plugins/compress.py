@@ -21,7 +21,7 @@ def _compress(source: Path, output: Path, filename: str) -> str:
     if suffix in {".mp4", ".mov", ".mkv", ".webm"}:
         command = [
             "ffmpeg", "-y", "-i", str(source), "-vf",
-            "scale='min(1280,iw)':-2", "-c:v", "libx264",
+            "scale=trunc(min(1280\\,iw)/2)*2:-2", "-c:v", "libx264",
             "-preset", "veryfast", "-crf", "28", "-c:a", "aac",
             "-b:a", "128k", str(output),
         ]
