@@ -8,6 +8,7 @@ from bot.storage import (
     delete_file, get_admin_stats, get_setting, get_subscription_request,
     set_setting, update_subscription_request,
 )
+from bot.advanced import set_account_plan, create_coupon, block_user, unblock_user
 
 PLUGIN_NAME = "Admin panel"
 router = Router(name="admin")
@@ -272,6 +273,68 @@ async def handle_request(callback: CallbackQuery):
         await callback.answer(t(callback.from_user.id, "request_not_found"), show_alert=True)
         return
     update_subscription_request(int(request_id), status)
+    if status == "reviewed":
+        set_account_plan(request["user_id"], "premium", 20 * 1024**3, 2 * 1024**3, 500)
+        try:
+            await callback.bot.send_message(request["user_id"], "اشتراک ویژه شما فعال شد: ۲۰ گیگابایت فضا، حداکثر ۲ گیگابایت برای هر فایل و ۵۰۰ فایل.")
+        except Exception:
+            pass
     await callback.message.edit_reply_markup(reply_markup=None)
     await callback.message.answer(t(callback.from_user.id, "request_status", id=request_id, status=t(callback.from_user.id, status)))
     await callback.answer(t(callback.from_user.id, "saved"))
+
+
+@router.message(Command("setplan"))
+async def set_plan_command(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split()
+    if len(parts) != 5 or not parts[1].isdigit() or not all(x.isdigit() for x in parts[2:]):
+        await message.answer("استفاده: /setplan USER_ID STORAGE_GB FILE_MB FILE_COUNT")
+        return
+    user_id, storage_gb, file_mb, count = map(int, parts[1:])
+    if not (1 <= storage_gb <= 10000 and 1 <= file_mb <= 2000 and 1 <= count <= 100000):
+        await message.answer("مقادیر خارج از محدوده هستند.")
+        return
+    set_account_plan(user_id, "premium", storage_gb * 1024**3, file_mb * 1024**2, count)
+    await message.answer(f"پلن کاربر {user_id} به‌روزرسانی شد.")
+
+
+@router.message(Command("setcoupon"))
+async def set_coupon_command(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split()
+    if len(parts) not in (3, 4) or not parts[2].isdigit():
+        await message.answer("استفاده: /setcoupon CODE DISCOUNT_PERCENT [MAX_USES]")
+        return
+    percent = int(parts[2])
+    max_uses = int(parts[3]) if len(parts) == 4 and parts[3].isdigit() else 0
+    if not 1 <= percent <= 100 or (len(parts) == 4 and not parts[3].isdigit()):
+        await message.answer("درصد تخفیف باید بین ۱ تا ۱۰۰ باشد.")
+        return
+    create_coupon(parts[1], percent, max_uses)
+    await message.answer(f"کد تخفیف {parts[1].upper()} ساخته شد؛ تخفیف {percent}%.")
+
+
+@router.message(Command("blockuser"))
+async def block_user_command(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split(maxsplit=2)
+    if len(parts) < 2 or not parts[1].isdigit():
+        await message.answer("استفاده: /blockuser USER_ID [REASON]")
+        return
+    block_user(int(parts[1]), parts[2] if len(parts) > 2 else "")
+    await message.answer("کاربر مسدود شد.")
+
+
+@router.message(Command("unblockuser"))
+async def unblock_user_command(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2 or not parts[1].isdigit():
+        await message.answer("استفاده: /unblockuser USER_ID")
+        return
+    await message.answer("کاربر آزاد شد." if unblock_user(int(parts[1])) else "کاربر مسدود نبود.")
