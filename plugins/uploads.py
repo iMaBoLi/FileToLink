@@ -94,15 +94,16 @@ async def ask_rename(callback: CallbackQuery):
     if key not in _pending:
         await callback.answer("درخواست منقضی شده است.", show_alert=True)
         return
-    _rename_waiting[callback.from_user.id] = pending_id
+    _rename_waiting[callback.from_user.id] = (pending_id, callback.message.message_id)
     await callback.message.answer("✏️ نام جدید فایل را بفرست. پسوند فایل به‌صورت خودکار حفظ می‌شود.")
     await callback.answer()
 
 @router.message(F.text)
-async def handle_rename_text(message: Message):
-    pending_id = _rename_waiting.pop(message.from_user.id, None)
-    if not pending_id:
+async def handle_rename_text(message: Message, bot: Bot):
+    waiting = _rename_waiting.pop(message.from_user.id, None)
+    if not waiting:
         raise SkipHandler
+    pending_id, preview_message_id = waiting
     key = (message.from_user.id, pending_id)
     pending = _pending.get(key)
     if not pending:
@@ -119,7 +120,24 @@ async def handle_rename_text(message: Message):
     elif Path(new_name).suffix.lower() != old_ext.lower() and old_ext:
         new_name = Path(new_name).stem + old_ext
     _pending[key] = (pending[0], new_name, *pending[2:])
-    await message.answer(f"✅ نام فایل تغییر کرد: {new_name}\\nحالا روی پیام مشخصات فایل، تأیید آپلود را بزن.")
+    size_text = format_size(pending[2]) if pending[2] else "نامشخص"
+    extension = Path(new_name).suffix.lower()
+    preview_text = (
+        "📋 مشخصات فایل برای آپلود\\n\\n"
+        f"📄 نام: {new_name}\\n"
+        f"📦 حجم: {size_text}\\n"
+        f"🧩 نوع: {pending[3] or extension or 'نامشخص'}\\n"
+        f"⏳ مدت نگهداری در حالت آپلود سرور: {int(get_setting('file_ttl_seconds', '3600')) // 60} دقیقه\\n\\n"
+        "فایل هنوز روی سرور ذخیره نشده است. برای ادامه تأیید کن."
+    )
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅ تأیید و آپلود روی سرور", callback_data=f"upload:yes:{pending_id}"),
+         InlineKeyboardButton(text="❌ لغو", callback_data=f"upload:no:{pending_id}")],
+        [InlineKeyboardButton(text="✏️ تغییر نام فایل", callback_data=f"upload:rename:{pending_id}")],
+        [InlineKeyboardButton(text="📣 فقط ذخیره در کانال (بدون سرور)", callback_data=f"channel:direct:{pending_id}")]
+    ])
+    await bot.edit_message_text(preview_text, chat_id=message.chat.id, message_id=preview_message_id, reply_markup=keyboard)
+    await message.answer(f"✅ نام فایل تغییر کرد: {new_name}")
 
 @router.callback_query(F.data.startswith("upload:no:"))
 async def cancel_upload(callback: CallbackQuery):
