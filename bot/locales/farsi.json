@@ -217,5 +217,11 @@
   "subscription_discount": "کد تخفیف اعمال‌شده: {percent}٪",
   "metadata_details": "مشخصات فنی: {details}",
   "metadata_entries": "{count} فایل داخل آرشیو",
-  "malware_blocked": "فایل ذخیره نشد؛ اسکن امنیتی آن آلوده بودن فایل را تشخیص داد یا سرویس اسکن در دسترس نبود."
+  "malware_blocked": "فایل ذخیره نشد؛ اسکن امنیتی آن آلوده بودن فایل را تشخیص داد یا سرویس اسکن در دسترس نبود.",
+  "backup_success": "بکاپ با موفقیت در فضای ابری ذخیره شد:\n{key}",
+  "backup_not_configured": "تنظیمات مقصد بکاپ کامل نیست؛ متغیر BACKUP_S3_BUCKET را در Railway تنظیم کن.",
+  "backup_failed": "ساخت یا ارسال بکاپ ناموفق بود. گزارش خطا در تاریخچه بکاپ ثبت شد.",
+  "backup_history_empty": "هنوز سابقه‌ای از بکاپ ثبت نشده است.",
+  "backup_history_title": "آخرین عملیات بکاپ:",
+  "backup_history_item": "#{id} | {status} | {created}\n{details}"
 }
