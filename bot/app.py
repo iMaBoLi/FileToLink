@@ -10,6 +10,7 @@ from bot.config import BOT_TOKEN, HOST, PORT, STORAGE_DIR, TELEGRAM_API_BASE
 from bot.plugins import load_plugins
 from bot.storage import delete_file, initialize_storage, list_expired_files
 from bot.web import web
+from bot.backup import backup_loop
 
 logging.basicConfig(
     level=logging.INFO,
@@ -54,6 +55,7 @@ async def main():
     else:
         bot = Bot(BOT_TOKEN)
     cleanup_task = asyncio.create_task(cleanup_expired_files())
+    backup_task = asyncio.create_task(backup_loop(logging.getLogger('filetolink.backup')))
     dp = Dispatcher()
     # The bot is private-chat only: ignore all group/supergroup/channel messages and callbacks.
     dp.message.filter(F.chat.type == "private")
@@ -74,6 +76,7 @@ async def main():
         await asyncio.gather(server.serve(), dp.start_polling(bot))
     finally:
         cleanup_task.cancel()
+        backup_task.cancel()
         await bot.session.close()
 
 
