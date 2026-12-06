@@ -237,5 +237,8 @@
   "admin_user_usage": "Usage: /user USER_ID",
   "admin_user_missing": "No information found for this user.",
   "admin_user_detail": "👤 User details\n\nName: {name}\nUsername: {username}\nID: {user_id}\nPlan: {plan}\nLanguage: {language}\nTelegram Premium: {premium}\n\nFiles: {files}\nUsed storage: {size}\nDownloads: {downloads}\nStorage quota: {storage}\nPer-file limit: {file_limit}\nFile count limit: {count_limit}\nRegistered: {created}\nLast seen: {last_seen}",
-  "password_policy": "Password must be 10–128 characters and contain at least one letter and one number."
+  "password_policy": "Password must be 10–128 characters and contain at least one letter and one number.",
+  "admin_users": "👥 Users",
+  "admin_users_hint": "Full details: /user USER_ID\nSearch: /users QUERY",
+  "admin_stats_extended": "Known profiles: {profiles}\nAverage file size: {average}\nPlans: {plans}\nTop formats: {types}"
 }
