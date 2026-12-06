@@ -107,6 +107,7 @@ async def subscribe(callback: CallbackQuery):
     request_id = create_subscription_request(user.id, user.username or "", user.full_name or "")
     en = __import__('storage').get_user_language(user.id) == "en"
     username = f"@{user.username}" if user.username else ("None" if en else "ندارد")
+    admin_text = t(user.id, "subscription_admin", id=request_id, name=user.full_name, username=username, user_id=user.id)
     admin_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text=t(user.id, "reviewed"), callback_data=f"admin:req:{request_id}:reviewed"),
         InlineKeyboardButton(text=t(user.id, "reject"), callback_data=f"admin:req:{request_id}:rejected")
