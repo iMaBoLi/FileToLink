@@ -1,9 +1,11 @@
 from aiogram import F, Router
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
+from urllib.parse import quote
 
 from config import ADMIN_ID
 from i18n import t
 from storage import create_subscription_request, list_user_files, user_stats
+from i18n import language_code
 
 PLUGIN_NAME = "Interactive menu"
 router = Router(name="menu")
@@ -36,7 +38,7 @@ async def files_hint(callback: CallbackQuery):
     buttons = []
     lines = [t(uid, "recent_files"), ""]
     for item in rows:
-        url = f"{base}/d/{item['token']}/{item['filename']}" if base else ""
+        url = f"{base}/d/{item['token']}/{quote(item['filename'])}" if base else ""
         lines.append(f"• {item['filename']} · {format_size(item['size'])}")
         if url:
             lines.append(url)
@@ -105,8 +107,8 @@ async def home(callback: CallbackQuery):
 async def subscribe(callback: CallbackQuery):
     user = callback.from_user
     request_id = create_subscription_request(user.id, user.username or "", user.full_name or "")
-    en = __import__('storage').get_user_language(user.id) == "en"
-    username = f"@{user.username}" if user.username else ("None" if en else "ندارد")
+    en = language_code(user.id) == "en"
+    username = f"@{user.username}" if user.username else t(user.id, "no_username")
     admin_text = t(user.id, "subscription_admin", id=request_id, name=user.full_name, username=username, user_id=user.id)
     admin_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text=t(user.id, "reviewed"), callback_data=f"admin:req:{request_id}:reviewed"),
