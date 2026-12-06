@@ -180,5 +180,6 @@
   "convert_done": "Conversion complete: {url}",
   "convert_failed": "This file cannot be converted or required tools are missing.",
   "thumb_done": "Video thumbnail created: {url}",
-  "thumb_failed": "Could not create a video thumbnail."
+  "thumb_failed": "Could not create a video thumbnail.",
+  "invite_text": "Your personal invite link:\n{url}\nWhen your friend makes their first upload, both of you receive an extra 100 MB."
 }
