@@ -8,7 +8,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 from bot.config import get_base_url
 from bot.i18n import t
 from bot.storage import delete_file, get_owned_file, list_user_files, rename_file, user_stats
-from bot.advanced import set_file_options, log_activity
+from bot.advanced import set_file_options, log_activity, report_file
 
 PLUGIN_NAME = "File manager"
 router = Router(name="files")
@@ -178,3 +178,19 @@ async def file_options(message: Message):
     set_file_options(token, uid, expiry, password, maximum)
     log_activity(uid, "file_options_updated", token)
     await message.answer("تنظیمات لینک به‌روزرسانی شد.")
+
+
+
+@router.message(Command("report"))
+async def report_link(message: Message):
+    uid = message.from_user.id
+    parts = (message.text or "").split(maxsplit=2)
+    if len(parts) != 3 or not valid_token(parts[1]):
+        await message.answer(t(uid, "report_usage"))
+        return
+    reason = parts[2].strip()
+    if not reason or len(reason) > 500:
+        await message.answer(t(uid, "report_usage"))
+        return
+    report_file(parts[1], uid, reason)
+    await message.answer(t(uid, "report_saved"))
