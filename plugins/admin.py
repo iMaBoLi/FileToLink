@@ -74,7 +74,7 @@ async def size_menu(callback: CallbackQuery):
         [InlineKeyboardButton(text="۲۰۰ MB", callback_data="admin:setsize:200"),
          InlineKeyboardButton(text="۵۰۰ MB", callback_data="admin:setsize:500")],
         [InlineKeyboardButton(text="۱ GB", callback_data="admin:setsize:1024"),
-         InlineKeyboardButton(text="۲ GB", callback_data="admin:setsize:2048")]
+         InlineKeyboardButton(text="۲۰۰۰ MB", callback_data="admin:setsize:2000")]
     ])
     await callback.message.answer(f"حداکثر حجم فعلی: {current} MB\nبرای مقدار دلخواه از /setsize عدد استفاده کن.", reply_markup=keyboard)
     await callback.answer()
@@ -96,8 +96,8 @@ async def set_custom_size(message: Message):
     if not is_admin(message.from_user.id):
         return
     parts = (message.text or "").split(maxsplit=1)
-    if len(parts) != 2 or not parts[1].isdigit() or not 1 <= int(parts[1]) <= 2048:
-        await message.answer("استفاده: /setsize 350 (بین ۱ تا ۲۰۴۸ مگابایت)")
+    if len(parts) != 2 or not parts[1].isdigit() or not 1 <= int(parts[1]) <= 2000:
+        await message.answer("استفاده: /setsize 350 (بین ۱ تا ۲۰۰۰ مگابایت)")
         return
     set_setting("max_file_size_mb", parts[1])
     await message.answer(f"✅ سقف حجم روی {parts[1]} MB تنظیم شد.")
