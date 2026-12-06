@@ -72,7 +72,7 @@
   "main_menu": "🏠 منوی اصلی",
   "compress_help": "📦 ابتدا فایل را ارسال کن؛ سپس دکمه «فشرده‌سازی فایل» زیر لینک آن را بزن.",
   "subscription_admin": "🛎 درخواست خرید اشتراک جدید\n\n🔖 درخواست: #{id}\n👤 نام: {name}\n🔗 نام کاربری: {username}\n🆔 شناسه تلگرام: {user_id}",
-  "reviewed": "✅ بررسی شد",
+  "reviewed": "بررسی شد",
   "reject": "❌ رد درخواست",
   "language_fa": "🇮🇷 فارسی",
   "language_en": "🇬🇧 English",
@@ -161,5 +161,11 @@
   "rename_success": "نام فایل تغییر کرد. لینک قبلی همچنان معتبر است.",
   "plugins_active": "افزونه‌های فعال:\n{names}",
   "ping": "🏓 ربات فعاله!\nزمان پاسخ: {ms} ms",
-  "ids": "شناسه کاربر: {user_id}\nشناسه گفتگو: {chat_id}"
+  "ids": "شناسه کاربر: {user_id}\nشناسه گفتگو: {chat_id}",
+  "unlimited": "نامحدود",
+  "not_set": "تنظیم نشده",
+  "pending": "در انتظار بررسی",
+  "rejected": "رد شده",
+  "unknown": "نامشخص",
+  "progress_total": " از {total}"
 }
