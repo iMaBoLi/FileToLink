@@ -2,9 +2,11 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
 import uvicorn
 
-from config import BOT_TOKEN, HOST, PORT
+from config import BOT_TOKEN, HOST, PORT, TELEGRAM_API_BASE
 from plugins import load_plugins
 from storage import initialize_storage
 from web import web
@@ -22,7 +24,13 @@ async def main():
     # Creates the file-storage directory and initializes SQLite or PostgreSQL automatically.
     initialize_storage()
 
-    bot = Bot(BOT_TOKEN)
+    if TELEGRAM_API_BASE:
+        session = AiohttpSession(
+            api=TelegramAPIServer.from_base(TELEGRAM_API_BASE, is_local=True)
+        )
+        bot = Bot(BOT_TOKEN, session=session)
+    else:
+        bot = Bot(BOT_TOKEN)
     dp = Dispatcher()
     active_plugins = load_plugins(dp)
     logging.getLogger("filetolink").info(
