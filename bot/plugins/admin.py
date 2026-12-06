@@ -7,7 +7,7 @@ from bot.config import ADMIN_ID, MAX_FILE_SIZE_MB, SUPPORT_CHANNEL_ID
 from bot.i18n import t
 from bot.storage import (
     delete_file, get_admin_stats, get_setting, get_subscription_request,
-    set_setting, update_subscription_request,
+    set_setting, update_subscription_request, list_admin_users, get_admin_user, get_global_dashboard_stats,
 )
 from bot.advanced import set_account_plan, create_coupon, block_user, unblock_user, list_pending_reports, update_report_status, list_backup_runs, list_activity_logs
 from bot.backup import run_backup
@@ -189,14 +189,63 @@ async def set_custom_user_limit(message: Message):
     await message.answer(t(message.from_user.id, "userlimit_saved"))
 
 
+FORMAT_PRESETS = [".pdf", ".zip", ".7z", ".rar", ".jpg", ".jpeg", ".png", ".webp",
+                  ".mp4", ".mkv", ".mp3", ".wav", ".docx", ".xlsx", ".pptx", ".txt", ".apk"]
+
+
+def formats_keyboard(user_id, current):
+    allowed = set(FORMAT_PRESETS) if current == "*" else {x.strip() for x in current.split(",") if x.strip()}
+    rows = []
+    for index in range(0, len(FORMAT_PRESETS), 2):
+        row = []
+        for ext in FORMAT_PRESETS[index:index + 2]:
+            mark = "🟢" if ext in allowed else "⚪"
+            row.append(InlineKeyboardButton(text=f"{mark} {ext}", callback_data=f"admin:formats:toggle:{ext[1:]}"))
+        rows.append(row)
+    rows.append([InlineKeyboardButton(text="🌐 " + t(user_id, "formats_all"), callback_data="admin:formats:all")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
 @router.callback_query(F.data == "admin:formats")
 async def formats_info(callback: CallbackQuery):
     if not admin_only(callback):
         await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     current = get_setting("allowed_extensions", "*")
-    await callback.message.answer(t(callback.from_user.id, "formats_current", formats=current))
+    await callback.message.answer(t(callback.from_user.id, "formats_current", formats=current),
+                                  reply_markup=formats_keyboard(callback.from_user.id, current))
     await callback.answer()
+
+
+@router.callback_query(F.data == "admin:formats:all")
+async def formats_allow_all(callback: CallbackQuery):
+    if not admin_only(callback):
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
+        return
+    set_setting("allowed_extensions", "*")
+    await callback.message.edit_reply_markup(reply_markup=formats_keyboard(callback.from_user.id, "*"))
+    await callback.answer(t(callback.from_user.id, "formats_all_saved"))
+
+
+@router.callback_query(F.data.startswith("admin:formats:toggle:"))
+async def formats_toggle(callback: CallbackQuery):
+    if not admin_only(callback):
+        await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
+        return
+    extension = "." + callback.data.rsplit(":", 1)[1].lower()
+    if extension not in FORMAT_PRESETS:
+        await callback.answer(t(callback.from_user.id, "formats_invalid"), show_alert=True)
+        return
+    current = get_setting("allowed_extensions", "*")
+    allowed = set(FORMAT_PRESETS) if current == "*" else {x.strip() for x in current.split(",") if x.strip()}
+    if extension in allowed:
+        allowed.remove(extension)
+    else:
+        allowed.add(extension)
+    value = ",".join(sorted(allowed)) if allowed else ".none"
+    set_setting("allowed_extensions", value)
+    await callback.message.edit_reply_markup(reply_markup=formats_keyboard(callback.from_user.id, value))
+    await callback.answer(t(callback.from_user.id, "formats_saved"))
 
 
 @router.message(Command("setformats"))
@@ -419,3 +468,57 @@ async def activity_command(message: Message):
                        id=row["id"], user_id=row["user_id"], action=row["action"],
                        details=row["details"][:120], created=row["created_at"]))
     await message.answer("\n".join(lines))
+
+
+
+def _format_admin_size(value):
+    value = int(value or 0)
+    if value >= 1024 ** 3:
+        return f"{value / (1024 ** 3):.2f} GB"
+    if value >= 1024 ** 2:
+        return f"{value / (1024 ** 2):.1f} MB"
+    return f"{value / 1024:.1f} KB"
+
+
+@router.message(Command("users"))
+async def users_command(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    query = parts[1].strip() if len(parts) > 1 else None
+    rows = list_admin_users(25, query)
+    if not rows:
+        await message.answer(t(message.from_user.id, "admin_users_empty"))
+        return
+    lines = [t(message.from_user.id, "admin_users_title")]
+    for row in rows:
+        name = " ".join(x for x in [row.get("first_name"), row.get("last_name")] if x) or "—"
+        username = "@" + row["username"] if row.get("username") else "—"
+        lines.append(t(message.from_user.id, "admin_user_item", user_id=row["user_id"],
+                       name=name, username=username, plan=row["plan"],
+                       files=row["file_count"], size=_format_admin_size(row["used_bytes"]),
+                       downloads=row["downloads"]))
+    await message.answer("\n".join(lines))
+
+
+@router.message(Command("user"))
+async def user_command(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2 or not parts[1].isdigit():
+        await message.answer(t(message.from_user.id, "admin_user_usage"))
+        return
+    row = get_admin_user(int(parts[1]))
+    if not row:
+        await message.answer(t(message.from_user.id, "admin_user_missing"))
+        return
+    name = " ".join(x for x in [row.get("first_name"), row.get("last_name")] if x) or "—"
+    username = "@" + row["username"] if row.get("username") else "—"
+    await message.answer(t(message.from_user.id, "admin_user_detail",
+        user_id=row["user_id"], name=name, username=username, plan=row["plan"],
+        language=row.get("language_code") or "—", premium="yes" if row.get("is_premium") else "no",
+        files=row["file_count"], size=_format_admin_size(row["used_bytes"]),
+        downloads=row["downloads"], storage=_format_admin_size(row["storage_limit"]),
+        file_limit=_format_admin_size(row["file_size_limit"]), count_limit=row["file_count_limit"],
+        created=row["created_at"], last_seen=row.get("last_seen") or "—"))
