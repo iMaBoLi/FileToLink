@@ -167,15 +167,15 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
         return
     uid = callback.from_user.id
     if is_blocked(uid):
-        await callback.answer("حساب کاربری مسدود شده است.", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "quota_blocked"), show_alert=True)
         return
     if not rate_limit(f"bot-upload:{uid}", 20, 60):
-        await callback.answer("تعداد درخواست‌ها بیش از حد مجاز است.", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "quota_rate"), show_alert=True)
         return
     account = ensure_account(uid)
     account_check = account_can_upload(uid, expected_size)
     if not account_check["ok"] and (account_check["usage"]["count"] >= account["file_count_limit"] or expected_size > account["file_size_limit"] or account_check["usage"]["bytes"] + expected_size > account["storage_limit"]):
-        await callback.answer("سهمیه پلن شما برای تعداد یا حجم فایل کافی نیست.", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "quota_exceeded"), show_alert=True)
         return
     user_limit = int(get_setting("max_files_per_user", str(MAX_FILES_PER_USER)))
     if user_limit and count_user_files(callback.from_user.id) >= user_limit:
@@ -222,7 +222,7 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
         account_check = account_can_upload(callback.from_user.id, actual_size)
         if not account_check["ok"]:
             destination.unlink(missing_ok=True)
-            await status.edit_text("سهمیه فضای ذخیره‌سازی یا حجم مجاز پلن شما کافی نیست.")
+            await status.edit_text(t(callback.from_user.id, "quota_storage"))
             return
         digest_state = hashlib.sha256()
         with destination.open("rb") as saved:
