@@ -328,3 +328,19 @@ def list_backup_runs(limit=10):
             (max(1, min(int(limit), 50)),)
         ).fetchall()
         return [dict(row) for row in rows]
+
+
+def list_activity_logs(user_id=None, limit=20):
+    limit = max(1, min(int(limit), 50))
+    with _connect() as db:
+        if user_id is None:
+            rows = db.execute(
+                "SELECT id,user_id,action,details,ip,created_at FROM activity_logs ORDER BY id DESC LIMIT ?",
+                (limit,)
+            ).fetchall()
+        else:
+            rows = db.execute(
+                "SELECT id,user_id,action,details,ip,created_at FROM activity_logs WHERE user_id=? ORDER BY id DESC LIMIT ?",
+                (int(user_id), limit)
+            ).fetchall()
+        return [dict(row) for row in rows]
