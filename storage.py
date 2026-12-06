@@ -84,10 +84,26 @@ def add_file(token, owner_id, filename, size, mime_type):
         )
 
 
+def _expired(record):
+    value = record.get("expires_at")
+    if not value:
+        return False
+    try:
+        expiry = datetime.fromisoformat(value)
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        return expiry <= datetime.now(timezone.utc)
+    except (TypeError, ValueError):
+        return False
+
 def get_file(token):
     with _connect() as db:
         row = db.execute("SELECT * FROM files WHERE token = ?", (token,)).fetchone()
-        return dict(row) if row else None
+        record = dict(row) if row else None
+    if record and _expired(record):
+        delete_file(token)
+        return None
+    return record
 
 
 def list_user_files(owner_id, limit=10):
@@ -99,7 +115,11 @@ def list_user_files(owner_id, limit=10):
 def get_owned_file(token, owner_id):
     with _connect() as db:
         row = db.execute("SELECT * FROM files WHERE token = ? AND owner_id = ?", (token, owner_id)).fetchone()
-        return dict(row) if row else None
+        record = dict(row) if row else None
+    if record and _expired(record):
+        delete_file(token)
+        return None
+    return record
 
 
 def rename_file(token, owner_id, filename):
