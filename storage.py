@@ -1,0 +1,81 @@
+import sqlite3
+from datetime import datetime, timezone
+
+from config import DATABASE_PATH, STORAGE_DIR
+
+
+def _connect():
+    connection = sqlite3.connect(DATABASE_PATH)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def initialize_storage():
+    STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+    with _connect() as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS files (
+                token TEXT PRIMARY KEY,
+                owner_id INTEGER NOT NULL,
+                filename TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                mime_type TEXT,
+                created_at TEXT NOT NULL,
+                downloads INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        db.execute("CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner_id, created_at)")
+
+
+def add_file(token: str, owner_id: int, filename: str, size: int, mime_type: str | None):
+    with _connect() as db:
+        db.execute(
+            "INSERT INTO files(token, owner_id, filename, size, mime_type, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (token, owner_id, filename, size, mime_type, datetime.now(timezone.utc).isoformat()),
+        )
+
+
+def get_file(token: str):
+    with _connect() as db:
+        row = db.execute("SELECT * FROM files WHERE token = ?", (token,)).fetchone()
+        return dict(row) if row else None
+
+
+def list_user_files(owner_id: int, limit: int = 10):
+    with _connect() as db:
+        rows = db.execute(
+            "SELECT * FROM files WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?",
+            (owner_id, limit),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def count_user_files(owner_id: int) -> int:
+    with _connect() as db:
+        return db.execute("SELECT COUNT(*) FROM files WHERE owner_id = ?", (owner_id,)).fetchone()[0]
+
+
+def user_stats(owner_id: int):
+    with _connect() as db:
+        row = db.execute(
+            "SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes, COALESCE(SUM(downloads), 0) AS downloads FROM files WHERE owner_id = ?",
+            (owner_id,),
+        ).fetchone()
+        return dict(row)
+
+
+def delete_file(token: str, owner_id: int) -> bool:
+    with _connect() as db:
+        row = db.execute(
+            "SELECT token FROM files WHERE token = ? AND owner_id = ?", (token, owner_id)
+        ).fetchone()
+        if not row:
+            return False
+        db.execute("DELETE FROM files WHERE token = ? AND owner_id = ?", (token, owner_id))
+    (STORAGE_DIR / token).unlink(missing_ok=True)
+    return True
+
+
+def increment_download(token: str):
+    with _connect() as db:
+        db.execute("UPDATE files SET downloads = downloads + 1 WHERE token = ?", (token,))
