@@ -182,5 +182,6 @@
   "thumb_done": "Video thumbnail created: {url}",
   "thumb_failed": "Could not create a video thumbnail.",
   "invite_text": "Your personal invite link:\n{url}\nWhen your friend makes their first upload, both of you receive an extra 100 MB.",
-  "report_usage": "Usage: /report TOKEN REASON"
+  "report_usage": "Usage: /report TOKEN REASON",
+  "report_saved": "Your report has been submitted for review."
 }
