@@ -3,6 +3,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from config import MAX_FILE_SIZE_MB
+from storage import get_setting
 
 PLUGIN_NAME = "Core commands"
 router = Router(name="core")
@@ -10,6 +11,7 @@ router = Router(name="core")
 
 @router.message(CommandStart())
 async def start(message: Message):
+    max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📤 ارسال فایل", callback_data="menu:upload"), InlineKeyboardButton(text="📁 فایل‌های من", callback_data="menu:files")],
         [InlineKeyboardButton(text="📊 آمار من", callback_data="menu:stats"), InlineKeyboardButton(text="🔐 خرید اشتراک", callback_data="menu:subscribe")],
