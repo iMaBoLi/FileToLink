@@ -9,6 +9,11 @@ from storage import get_file, increment_download
 web = FastAPI(title="FileToLink", docs_url=None, redoc_url=None)
 
 
+class FastFileResponse(FileResponse):
+    # Larger streaming chunks reduce per-chunk overhead on large downloads.
+    chunk_size = 1024 * 1024
+
+
 @web.get("/")
 async def home():
     return {"name": "FileToLink", "status": "ok", "message": "File hosting is online"}
@@ -23,7 +28,7 @@ async def download_file(token: str, requested_name: str):
     if not record or not path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
     increment_download(token)
-    return FileResponse(
+    return FastFileResponse(
         path,
         filename=record["filename"],
         media_type="application/octet-stream",
