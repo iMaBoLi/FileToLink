@@ -1,4 +1,5 @@
 import hashlib
+import html
 import asyncio
 import hmac
 import json
@@ -151,6 +152,29 @@ async def miniapp_upload(
         await file.close()
 
 
+def password_prompt_page(filename, error=False):
+    name = html.escape(filename or 'Protected file')
+    error_html = '<div class="error">رمز واردشده صحیح نیست. دوباره تلاش کن.</div>' if error else ''
+    page = (
+        '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b13">'
+        '<title>Protected download · FileToLink</title><style>'
+        '*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at 15% 10%,#7562ff45,transparent 35%),radial-gradient(circle at 90% 90%,#31c5a42b,transparent 35%),#090b13;color:#f6f7ff;font-family:system-ui,sans-serif}'
+        '.card{width:min(100%,420px);padding:30px;border:1px solid #ffffff20;border-radius:26px;background:linear-gradient(145deg,#1b2134ed,#111625f2);box-shadow:0 24px 80px #0008;backdrop-filter:blur(18px)}'
+        '.logo{width:58px;height:58px;border-radius:19px;display:grid;place-items:center;font-size:25px;background:linear-gradient(145deg,#a99aff,#6350d7);box-shadow:0 12px 30px #7563ff40}'
+        '.tag{margin-top:22px;color:#b7aaff;font-size:10px;font-weight:800;letter-spacing:2px}.title{font-size:24px;font-weight:850;margin:8px 0}.desc{font-size:13px;color:#a8b1c9;line-height:1.9}'
+        '.filename{margin:18px 0;padding:12px;border:1px solid #ffffff14;border-radius:13px;background:#ffffff08;font-size:12px;word-break:break-word}'
+        'label{display:block;margin:16px 0 7px;font-size:12px;color:#c6cce0}input{width:100%;padding:14px;border-radius:13px;border:1px solid #ffffff20;background:#090f1d;color:white;font-size:15px;outline:none}input:focus{border-color:#a294ff;box-shadow:0 0 0 4px #9d8cff18}'
+        'button{width:100%;margin-top:13px;padding:14px;border:0;border-radius:13px;background:linear-gradient(110deg,#a294ff,#6d5be8);color:white;font-size:14px;font-weight:800;cursor:pointer}'
+        '.error{margin:12px 0;padding:10px;border-radius:11px;background:#ff718b18;color:#ff9bad;font-size:12px}.foot{text-align:center;color:#69738d;font-size:10px;margin-top:20px}'
+        '</style></head><body><main class="card"><div class="logo">⌑</div><div class="tag">FILETOLINK · SECURE ACCESS</div>'
+        '<div class="title">این فایل رمزگذاری شده است</div><div class="desc">برای دانلود، رمز عبوری را که صاحب فایل تعیین کرده وارد کن.</div>'
+        '<div class="filename">' + name + '</div>' + error_html +
+        '<form method="post"><label for="password">رمز عبور</label><input id="password" name="password" type="password" required autofocus autocomplete="current-password" placeholder="رمز فایل را وارد کن">'
+        '<button type="submit">تأیید و دانلود فایل</button></form><div class="foot">Protected by FileToLink</div></main></body></html>'
+    )
+    return HTMLResponse(page, status_code=401 if error else 200)
+
 @web.get("/d/{token}/{requested_name:path}")
 async def download_file(token: str, requested_name: str):
     if not re.fullmatch(r"[A-Za-z0-9_-]{10,80}", token):
@@ -162,7 +186,7 @@ async def download_file(token: str, requested_name: str):
     if not can_download(record):
         raise HTTPException(status_code=410, detail="Download limit reached.")
     if record.get("password_hash"):
-        return HTMLResponse("<!doctype html><meta charset=utf-8><form method=post style='max-width:360px;margin:15vh auto;font:16px sans-serif'><h2>This file is password protected</h2><input name=password type=password required placeholder='Password' style='padding:12px;width:100%;box-sizing:border-box'><button style='padding:12px;margin-top:12px'>Download</button></form>")
+        return password_prompt_page(record["filename"])
     if not try_increment_download(token):
         raise HTTPException(status_code=410, detail="Download limit reached.")
     log_activity(record["owner_id"], "download", token)
@@ -179,7 +203,7 @@ async def protected_download(token: str, requested_name: str, password: str = Fo
     if not record or not path.is_file() or not can_download(record):
         raise HTTPException(status_code=404, detail="File not found or download limit reached")
     if not verify_file_password(record, password):
-        raise HTTPException(status_code=401, detail="Incorrect password")
+        return password_prompt_page(record["filename"], error=True)
     if not try_increment_download(token):
         raise HTTPException(status_code=410, detail="Download limit reached.")
     log_activity(record["owner_id"], "download", token)
