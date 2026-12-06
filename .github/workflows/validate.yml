@@ -36,7 +36,7 @@ jobs:
                       self.parts.append(data)
           parser = Scripts()
           parser.feed(Path("bot/miniapp/index.html").read_text(encoding="utf-8"))
-          Path("/tmp/miniapp.js").write_text("\\n".join(parser.parts), encoding="utf-8")
+          Path("/tmp/miniapp.js").write_text("\n".join(parser.parts), encoding="utf-8")
           PY
           node --check /tmp/miniapp.js
       - name: Validate locale JSON and key parity
