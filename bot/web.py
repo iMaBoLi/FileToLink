@@ -12,7 +12,7 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
 from bot.config import BOT_TOKEN, MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, STORAGE_DIR, get_base_url
-from bot.storage import add_file, count_user_files, get_file, get_setting, increment_download, find_file_by_sha256, set_file_sha256
+from bot.storage import add_file, count_user_files, get_file, get_setting, increment_download, find_file_by_sha256, set_file_sha256, try_increment_download
 from bot.advanced import (account_can_upload, can_download, ensure_account, is_blocked,
     log_activity, rate_limit, set_file_options, verify_file_password)
 from datetime import datetime, timedelta, timezone
@@ -147,7 +147,8 @@ async def download_file(token: str, requested_name: str):
         raise HTTPException(status_code=410, detail="Download limit reached.")
     if record.get("password_hash"):
         return HTMLResponse("<!doctype html><meta charset=utf-8><form method=post style='max-width:360px;margin:15vh auto;font:16px sans-serif'><h2>This file is password protected</h2><input name=password type=password required placeholder='Password' style='padding:12px;width:100%;box-sizing:border-box'><button style='padding:12px;margin-top:12px'>Download</button></form>")
-    increment_download(token)
+    if not try_increment_download(token):
+        raise HTTPException(status_code=410, detail="Download limit reached.")
     log_activity(record["owner_id"], "download", token)
     return FastFileResponse(path, filename=record["filename"], media_type="application/octet-stream",
                             headers={"Cache-Control": "no-store"})
@@ -163,7 +164,8 @@ async def protected_download(token: str, requested_name: str, password: str = Fo
         raise HTTPException(status_code=404, detail="File not found or download limit reached")
     if not verify_file_password(record, password):
         raise HTTPException(status_code=401, detail="Incorrect password")
-    increment_download(token)
+    if not try_increment_download(token):
+        raise HTTPException(status_code=410, detail="Download limit reached.")
     log_activity(record["owner_id"], "download", token)
     return FastFileResponse(path, filename=record["filename"], media_type="application/octet-stream",
                             headers={"Cache-Control": "no-store"})
