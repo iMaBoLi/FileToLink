@@ -63,7 +63,7 @@ def _telegram_user(init_data: str) -> int:
 @web.get("/api/config")
 async def upload_config():
     limit = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
-    return {"max_file_size_mb": limit}
+    return {"max_file_size_mb": limit, "allowed_extensions": get_setting("allowed_extensions", "*")}
 
 
 @web.post("/api/upload")
@@ -72,9 +72,15 @@ async def miniapp_upload(
     expiry_seconds: int = Form(default=3600),
     max_downloads: str = Form(default=""),
     password: str = Form(default=""),
+    password_confirm: str = Form(default=""),
     x_telegram_init_data: str = Header(default="")
 ):
     owner_id = _telegram_user(x_telegram_init_data)
+    if password:
+        if password != password_confirm:
+            raise HTTPException(status_code=422, detail="Password confirmation does not match.")
+        if not validate_file_password(password):
+            raise HTTPException(status_code=422, detail="Password must be 10–128 characters and contain letters and numbers.")
     limit_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
     user_limit = int(get_setting("max_files_per_user", str(MAX_FILES_PER_USER)))
     if is_blocked(owner_id):
@@ -129,7 +135,10 @@ async def miniapp_upload(
         set_file_metadata(token, extract_metadata(destination, filename))
         expiry = None if expiry_seconds == 0 else (datetime.now(timezone.utc) + timedelta(seconds=max(60, min(expiry_seconds, 31536000)))).isoformat()
         maximum = int(max_downloads) if max_downloads.strip().isdigit() else None
-        set_file_options(token, owner_id, expiry, password.strip() or None, maximum)
+        try:
+            set_file_options(token, owner_id, expiry, password.strip() or None, maximum)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Password must be 10–128 characters and contain letters and numbers.")
         log_activity(owner_id, "upload", f"{filename} ({size} bytes)")
         reward_referral_on_first_upload(owner_id)
         base = get_base_url()
@@ -166,7 +175,7 @@ async def protected_download(token: str, requested_name: str, password: str = Fo
     if not re.fullmatch(r"[A-Za-z0-9_-]{10,80}", token):
         raise HTTPException(status_code=404, detail="File not found")
     record = get_file(token)
-    path = STORAGE_DIR / token
+    path = file_path(token, record['filename']) if record else STORAGE_DIR / token
     if not record or not path.is_file() or not can_download(record):
         raise HTTPException(status_code=404, detail="File not found or download limit reached")
     if not verify_file_password(record, password):
@@ -176,3 +185,127 @@ async def protected_download(token: str, requested_name: str, password: str = Fo
     log_activity(record["owner_id"], "download", token)
     return FastFileResponse(path, filename=record["filename"], media_type="application/octet-stream",
                             headers={"Cache-Control": "no-store"})
+
+
+
+def _api_owner(init_data):
+    owner_id = _telegram_user(init_data)
+    if is_blocked(owner_id):
+        raise HTTPException(status_code=403, detail="This account is blocked.")
+    ensure_account(owner_id)
+    return owner_id
+
+
+def _public_file_record(record):
+    item = dict(record)
+    item.pop("password_hash", None)
+    item.pop("sha256", None)
+    return item
+
+
+@web.get("/api/dashboard")
+async def api_dashboard(x_telegram_init_data: str = Header(default="")):
+    owner_id = _api_owner(x_telegram_init_data)
+    data = get_user_dashboard_stats(owner_id)
+    account = data["account"]
+    usage = data["files"]
+    return {
+        "ok": True,
+        "user_id": owner_id,
+        "profile": data["profile"],
+        "plan": account.get("plan", "free"),
+        "storage_limit": int(account.get("storage_limit", 0)),
+        "file_size_limit": int(account.get("file_size_limit", 0)),
+        "file_count_limit": int(account.get("file_count_limit", 0)),
+        "files": int(usage.get("count", 0)),
+        "bytes": int(usage.get("bytes", 0)),
+        "downloads": int(usage.get("downloads", 0)),
+        "by_type": data["by_type"],
+        "max_file_size_mb": int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB))),
+        "allowed_extensions": get_setting("allowed_extensions", "*"),
+    }
+
+
+@web.get("/api/files")
+async def api_list_files(search: str = "", extension: str = "", limit: int = 100,
+                         offset: int = 0, x_telegram_init_data: str = Header(default="")):
+    owner_id = _api_owner(x_telegram_init_data)
+    rows = list_user_files(owner_id, limit, search or None, extension or None, offset)
+    base = get_base_url()
+    result = []
+    for row in rows:
+        item = _public_file_record(row)
+        item["url"] = (base + "/d/" + item["token"] + "/" + quote(item["filename"])) if base else ("/d/" + item["token"] + "/" + quote(item["filename"]))
+        result.append(item)
+    return {"ok": True, "items": result, "count": len(result)}
+
+
+@web.get("/api/files/{token}")
+async def api_file_details(token: str, x_telegram_init_data: str = Header(default="")):
+    owner_id = _api_owner(x_telegram_init_data)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{10,80}", token):
+        raise HTTPException(status_code=404, detail="File not found.")
+    from bot.storage import get_owned_file
+    record = get_owned_file(token, owner_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="File not found.")
+    item = _public_file_record(record)
+    item["has_password"] = bool(record.get("password_hash"))
+    item["url"] = (get_base_url() + "/d/" + token + "/" + quote(item["filename"])) if get_base_url() else ("/d/" + token + "/" + quote(item["filename"]))
+    return item
+
+
+@web.post("/api/files/{token}/rename")
+async def api_rename_file(token: str, filename: str = Form(...),
+                          x_telegram_init_data: str = Header(default="")):
+    owner_id = _api_owner(x_telegram_init_data)
+    filename = Path(filename or "").name
+    filename = re.sub(r"[\\\\/\\x00-\\x1f]", "_", filename).strip(" .")[:180]
+    if not filename:
+        raise HTTPException(status_code=422, detail="Enter a valid filename.")
+    from bot.storage import get_owned_file
+    if not get_owned_file(token, owner_id):
+        raise HTTPException(status_code=404, detail="File not found.")
+    if not rename_file(token, owner_id, filename):
+        raise HTTPException(status_code=400, detail="Could not rename this file.")
+    log_activity(owner_id, "file_renamed", token + " -> " + filename)
+    return {"ok": True, "filename": filename}
+
+
+@web.post("/api/files/{token}/settings")
+async def api_file_settings(token: str, expiry_seconds: int = Form(default=3600),
+                            max_downloads: str = Form(default=""),
+                            password: str = Form(default=""),
+                            password_confirm: str = Form(default=""),
+                            clear_password: str = Form(default="false"),
+                            x_telegram_init_data: str = Header(default="")):
+    owner_id = _api_owner(x_telegram_init_data)
+    if expiry_seconds < 0 or expiry_seconds > 31536000:
+        raise HTTPException(status_code=422, detail="Invalid expiry value.")
+    maximum = int(max_downloads) if max_downloads.strip().isdigit() else 0
+    if maximum < 0:
+        raise HTTPException(status_code=422, detail="Invalid download limit.")
+    change_password = bool(password)
+    if change_password and password != password_confirm:
+        raise HTTPException(status_code=422, detail="Password confirmation does not match.")
+    if change_password and not validate_file_password(password):
+        raise HTTPException(status_code=422, detail="Password must be 10–128 characters and contain letters and numbers.")
+    expiry = None if expiry_seconds == 0 else (datetime.now(timezone.utc) + timedelta(seconds=max(60, expiry_seconds))).isoformat()
+    try:
+        ok = update_file_settings(token, owner_id, expiry, maximum, password or None,
+                                  change_password, clear_password.lower() == "true")
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Password must be 10–128 characters and contain letters and numbers.")
+    if not ok:
+        raise HTTPException(status_code=404, detail="File not found.")
+    log_activity(owner_id, "file_settings_updated", token)
+    return {"ok": True}
+
+
+@web.post("/api/files/{token}/delete")
+async def api_delete_file(token: str, x_telegram_init_data: str = Header(default="")):
+    owner_id = _api_owner(x_telegram_init_data)
+    if not delete_file(token, owner_id):
+        raise HTTPException(status_code=404, detail="File not found.")
+    log_activity(owner_id, "file_deleted", token)
+    return {"ok": True}
