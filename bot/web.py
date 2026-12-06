@@ -12,7 +12,8 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
 from bot.config import BOT_TOKEN, MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, STORAGE_DIR, get_base_url
-from bot.storage import add_file, count_user_files, get_file, get_setting, increment_download, find_file_by_sha256, set_file_sha256, try_increment_download
+from bot.storage import add_file, count_user_files, get_file, get_setting, increment_download, find_file_by_sha256, set_file_sha256, try_increment_download, set_file_metadata
+from bot.metadata import extract_metadata
 from bot.advanced import (account_can_upload, can_download, ensure_account, is_blocked,
     log_activity, rate_limit, set_file_options, verify_file_password, reward_referral_on_first_upload)
 from datetime import datetime, timedelta, timezone
@@ -121,6 +122,7 @@ async def miniapp_upload(
                 shutil.copy2(STORAGE_DIR / duplicate_token, destination)
         add_file(token, owner_id, filename, size, file.content_type)
         set_file_sha256(token, digest)
+        set_file_metadata(token, extract_metadata(destination, filename))
         expiry = None if expiry_seconds == 0 else (datetime.now(timezone.utc) + timedelta(seconds=max(60, min(expiry_seconds, 31536000)))).isoformat()
         maximum = int(max_downloads) if max_downloads.strip().isdigit() else None
         set_file_options(token, owner_id, expiry, password.strip() or None, maximum)
