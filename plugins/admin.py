@@ -24,8 +24,7 @@ def panel_keyboard():
          InlineKeyboardButton(text="⏱ زمان نگهداری", callback_data="admin:ttl")],
         [InlineKeyboardButton(text="👥 سقف فایل هر کاربر", callback_data="admin:userlimit"),
          InlineKeyboardButton(text="🧾 فرمت‌های مجاز", callback_data="admin:formats")],
-        [InlineKeyboardButton(text="📣 کانال پشتیبانی", callback_data="admin:channel"),
-         InlineKeyboardButton(text="💰 درآمد لینک‌ها", callback_data="admin:earnings")],
+        [InlineKeyboardButton(text="📣 کانال پشتیبانی", callback_data="admin:channel")],
         [InlineKeyboardButton(text="⚙️ همه تنظیمات", callback_data="admin:settings")],
     ])
 
@@ -251,18 +250,6 @@ async def admin_delete(message: Message):
         await message.answer("فایل پیدا نشد.")
 
 
-@router.callback_query(F.data == "admin:earnings")
-async def admin_earnings(callback: CallbackQuery):
-    if not admin_only(callback):
-        await callback.answer("⛔ دسترسی غیرمجاز", show_alert=True)
-        return
-    await callback.message.answer(
-        "💰 گزارش درآمد ShrinkMe\\n\\n"
-        "مستندات رسمی اعلام می‌کند API فقط برای ساخت لینک کوتاه است و API عمومی برای خواندن موجودی یا درآمد حساب ارائه نشده است.\\n"
-        "برای مشاهده درآمد واقعی و بازدیدهای تأییدشده، داشبورد حساب را باز کن: https://shrinkme.io/member/dashboard\\n\\n"
-        "برای جلوگیری از نمایش عدد ساختگی، ربات درآمد را تخمین نمی‌زند."
-    )
-    await callback.answer()
 @router.callback_query(F.data == "admin:settings")
 async def settings_info(callback: CallbackQuery):
     if not admin_only(callback):
