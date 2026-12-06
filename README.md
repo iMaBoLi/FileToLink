@@ -1,22 +1,18 @@
 # FileToLink
 
-A minimal Telegram bot that stores incoming media on your server and replies with a public direct-download link.
+ربات تلگرام تبدیل فایل به لینک دانلود مستقیم، همراه با وب‌سرور سبک.
 
-## What it does
+## امکانات
+- دریافت فایل، عکس، ویدئو، صوت، گیف، ویس، ویدئوی گرد و استیکر
+- ساخت لینک دانلود مستقیم با شناسه تصادفی و غیرقابل حدس
+- حفظ نام اصلی فایل هنگام دانلود
+- فهرست ۱۰ فایل آخر هر کاربر با دستور /myfiles
+- آمار تعداد فایل‌ها، حجم ذخیره‌شده و دانلودها با دستور /stats
+- حذف فایل‌های خود کاربر با دستور /delete TOKEN
+- ذخیره اطلاعات فایل‌ها در SQLite
+- پشتیبانی از Railway و متغیر RAILWAY_PUBLIC_DOMAIN
 
-- Accepts documents, videos, audio, animations, photos, voice messages, video notes and stickers.
-- Stores files on local disk and returns a direct HTTP download URL.
-- Uses random, hard-to-guess download IDs.
-- Serves downloads with the original filename.
-
-## Requirements
-
-- Python 3.10+
-- A Telegram bot token from [@BotFather](https://t.me/BotFather)
-- A server reachable from the internet. Configure HTTPS with a reverse proxy for public use.
-
-## Setup
-
+## راه‌اندازی محلی
 ```bash
 git clone https://github.com/iMaBoLi/FileToLink.git
 cd FileToLink
@@ -26,7 +22,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edit `.env` and set `BOT_TOKEN` and `BASE_URL`. Then run:
+مقدار BOT_TOKEN را در فایل .env قرار بده و برنامه را اجرا کن:
 
 ```bash
 set -a
@@ -35,23 +31,29 @@ set +a
 python app.py
 ```
 
-The HTTP server listens on `0.0.0.0:8000` by default. Put it behind Nginx or Caddy and enable HTTPS. `BASE_URL` must be the public address of that server.
+## دیپلوی در Railway
+1. ریپو را به Railway متصل کن.
+2. در Variables فقط BOT_TOKEN را تنظیم کن.
+3. در Settings → Networking گزینه Generate Domain را بزن.
+4. یک Volume بساز و آن را روی مسیر /app/storage متصل کن.
+5. مقدار STORAGE_DIR را روی /app/storage قرار بده و سرویس را Deploy کن.
 
-## Configuration
+برنامه دامنه را از RAILWAY_PUBLIC_DOMAIN می‌خواند.
 
-| Variable | Default | Description |
+## متغیرهای محیطی
+
+| متغیر | پیش‌فرض | توضیح |
 |---|---|---|
-| BOT_TOKEN | required | Token from BotFather |
-| BASE_URL | required | Public base URL of the download server |
-| HOST | 0.0.0.0 | HTTP bind address |
-| PORT | 8000 | HTTP port |
-| STORAGE_DIR | ./storage | Persistent directory for uploaded files |
-| MAX_FILE_SIZE_MB | 20 | Maximum accepted file size |
+| BOT_TOKEN | ضروری | توکن BotFather |
+| BASE_URL | خالی | آدرس عمومی؛ در Railway معمولاً خودکار تشخیص داده می‌شود |
+| HOST | 0.0.0.0 | آدرس اتصال وب‌سرور |
+| PORT | 8000 | پورت وب‌سرور؛ Railway مقدار مناسب را تنظیم می‌کند |
+| STORAGE_DIR | ./storage | مسیر ذخیره فایل و دیتابیس |
+| MAX_FILE_SIZE_MB | 20 | حداکثر حجم هر فایل |
+| MAX_FILES_PER_USER | 0 | سقف فایل هر کاربر؛ صفر یعنی نامحدود |
 
-## Important limitations
-
-- With the standard Telegram Bot API, bots can download files up to 20 MB. For larger files, run a self-hosted Telegram Local Bot API Server and adjust the implementation/configuration accordingly.
-- The server must have a public address for links to work outside Telegram. A local computer address or localhost will not work.
-- Anyone who has a link can download that file. Do not upload sensitive files.
-- This first version does not automatically delete files. Monitor disk usage and back up persistent storage.
-- Run only behind HTTPS in production.
+## نکات
+- Bot API استاندارد تلگرام امکان دانلود فایل تا ۲۰ مگابایت را برای ربات فراهم می‌کند.
+- برای ماندگاری فایل‌ها و دیتابیس پس از Deploy مجدد، حتماً Volume متصل کن.
+- هرکس لینک را داشته باشد می‌تواند فایل را دانلود کند؛ فایل حساس ارسال نکن.
+- این نسخه فایل‌ها را خودکار منقضی نمی‌کند؛ فضای Volume را مدیریت کن.
