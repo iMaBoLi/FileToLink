@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 import secrets
@@ -83,8 +84,45 @@ async def receive_file(message: Message, bot: Bot):
 
     try:
         await bot.send_chat_action(message.chat.id, ChatAction.TYPING)
-        await bot.download(media, destination=destination)
+        stop_progress = asyncio.Event()
+
+        async def show_progress():
+            previous = ""
+            total = media.file_size or 0
+            while not stop_progress.is_set():
+                current = destination.stat().st_size if destination.exists() else 0
+                percent = min(100, int(current * 100 / total)) if total else 0
+                filled = min(10, percent // 10)
+                bar = "▰" * filled + "▱" * (10 - filled)
+                text = (
+                    "🚀 در حال دریافت فایل...\\n"
+                    f"{bar} {percent}%\\n"
+                    f"📥 {format_size(current)}"
+                    + (f" از {format_size(total)}" if total else "")
+                )
+                if text != previous:
+                    try:
+                        await status.edit_text(text)
+                        previous = text
+                    except Exception:
+                        pass
+                await asyncio.sleep(1.2)
+
+        progress_task = asyncio.create_task(show_progress())
+        try:
+            await bot.download(media, destination=destination)
+        finally:
+            stop_progress.set()
+            await progress_task
         actual_size = destination.stat().st_size
+        if actual_size > 20 * 1024 * 1024:
+            destination.unlink(missing_ok=True)
+            await status.edit_text(
+                "⚠️ فایل از سقف ۲۰ مگابایت Bot API ابری تلگرام بزرگ‌تره. "
+                "برای دریافت واقعی فایل‌های تا ۲۰۰ مگابایت باید Local Bot API Server روی سرور راه‌اندازی بشه."
+            )
+            return
+
         if actual_size > max_size:
             destination.unlink(missing_ok=True)
             await status.edit_text(f"⛔ حجم فایل از سقف {max_size_mb} مگابایت بیشتره.")
