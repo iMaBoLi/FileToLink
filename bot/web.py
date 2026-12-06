@@ -12,7 +12,7 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
 from bot.config import BOT_TOKEN, MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, STORAGE_DIR, get_base_url
-from bot.storage import add_file, count_user_files, get_file, get_setting, increment_download
+from bot.storage import add_file, count_user_files, get_file, get_setting, increment_download, find_file_by_sha256, set_file_sha256
 from bot.advanced import (account_can_upload, can_download, ensure_account, is_blocked,
     log_activity, rate_limit, set_file_options, verify_file_password)
 from datetime import datetime, timedelta, timezone
@@ -105,7 +105,18 @@ async def miniapp_upload(
         account_check = account_can_upload(owner_id, size)
         if not account_check["ok"]:
             raise HTTPException(status_code=413, detail="Your plan storage or per-file size limit was exceeded.")
+        digest = hashlib.sha256(destination.read_bytes()).hexdigest()
+        duplicate_token = find_file_by_sha256(digest)
+        if duplicate_token and (STORAGE_DIR / duplicate_token).is_file():
+            destination.unlink(missing_ok=True)
+            try:
+                import os
+                os.link(STORAGE_DIR / duplicate_token, destination)
+            except OSError:
+                import shutil
+                shutil.copy2(STORAGE_DIR / duplicate_token, destination)
         add_file(token, owner_id, filename, size, file.content_type)
+        set_file_sha256(token, digest)
         expiry = None if expiry_seconds == 0 else (datetime.now(timezone.utc) + timedelta(seconds=max(60, min(expiry_seconds, 31536000)))).isoformat()
         maximum = int(max_downloads) if max_downloads.strip().isdigit() else None
         set_file_options(token, owner_id, expiry, password.strip() or None, maximum)
