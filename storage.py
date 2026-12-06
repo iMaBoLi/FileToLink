@@ -69,6 +69,9 @@ def initialize_storage():
         db.execute("""CREATE TABLE IF NOT EXISTS bot_settings (
             key TEXT PRIMARY KEY, value TEXT NOT NULL
         )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS user_preferences (
+            user_id BIGINT PRIMARY KEY, language TEXT NOT NULL DEFAULT 'fa'
+        )""")
         request_id_type = "BIGSERIAL PRIMARY KEY" if _IS_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
         db.execute(f"""CREATE TABLE IF NOT EXISTS subscription_requests (
             id {request_id_type}, user_id BIGINT NOT NULL, username TEXT NOT NULL DEFAULT '',
@@ -254,3 +257,17 @@ def delete_channel_file(code, owner_id=None):
         if owner_id is None:
             return db.execute("DELETE FROM channel_saved_files WHERE code = ?", (code,)).rowcount > 0
         return db.execute("DELETE FROM channel_saved_files WHERE code = ? AND owner_id = ?", (code, owner_id)).rowcount > 0
+
+
+def get_user_language(user_id):
+    with _connect() as db:
+        row = db.execute("SELECT language FROM user_preferences WHERE user_id = ?", (user_id,)).fetchone()
+        return row["language"] if row and row["language"] in {"fa", "en"} else "fa"
+
+
+def set_user_language(user_id, language):
+    if language not in {"fa", "en"}:
+        return False
+    with _connect() as db:
+        db.execute("INSERT INTO user_preferences(user_id, language) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET language = excluded.language", (user_id, language))
+    return True
