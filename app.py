@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from aiogram import Bot, Dispatcher
+from aiogram import Bot, Dispatcher, F
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 import uvicorn
@@ -55,6 +55,9 @@ async def main():
         bot = Bot(BOT_TOKEN)
     cleanup_task = asyncio.create_task(cleanup_expired_files())
     dp = Dispatcher()
+    # The bot is private-chat only: ignore all group/supergroup/channel messages and callbacks.
+    dp.message.filter(F.chat.type == "private")
+    dp.callback_query.filter(F.message.chat.type == "private")
     active_plugins = load_plugins(dp)
     logging.getLogger("filetolink").info(
         "Started with %d plugins: %s", len(active_plugins), ", ".join(active_plugins)
