@@ -79,18 +79,7 @@ async def receive_file(message: Message):
             InlineKeyboardButton(text=t(message.from_user.id, "cancel"), callback_data=f"upload:no:{pending_id}")
         ], [InlineKeyboardButton(text=t(message.from_user.id, "rename"), callback_data=f"upload:rename:{pending_id}")], [InlineKeyboardButton(text=t(message.from_user.id, "direct_channel"), callback_data=f"channel:direct:{pending_id}")]])
         uid = message.from_user.id
-        en = __import__("storage").get_user_language(uid) == "en"
-        preview = (
-            f"📋 Upload preview\n\n📄 Name: {filename}\n📦 Size: {size_text}\n"
-            f"🧩 Type: {getattr(media, 'mime_type', None) or extension or 'Unknown'}\n"
-            f"⏳ Server retention: {int(get_setting('file_ttl_seconds', '3600')) // 60} minutes\n\n"
-            "The file has not been saved yet. Confirm to continue."
-        ) if en else (
-            f"📋 مشخصات فایل برای آپلود\n\n📄 نام: {filename}\n📦 حجم: {size_text}\n"
-            f"🧩 نوع: {getattr(media, 'mime_type', None) or extension or 'نامشخص'}\n"
-            f"⏳ مدت نگهداری در حالت آپلود سرور: {int(get_setting('file_ttl_seconds', '3600')) // 60} دقیقه\n\n"
-            "فایل هنوز روی سرور ذخیره نشده است. برای ادامه تأیید کن."
-        )
+        preview = t(uid, "upload_preview", name=filename, size=size_text, mime=getattr(media, "mime_type", None) or extension or "Unknown", minutes=int(get_setting("file_ttl_seconds", "3600")) // 60)
         await message.answer(preview, reply_markup=keyboard)
     except Exception:
         log.exception("Incoming media handler failed")
@@ -133,22 +122,15 @@ async def handle_rename_text(message: Message, bot: Bot):
     _pending[key] = (pending[0], new_name, *pending[2:])
     size_text = format_size(pending[2]) if pending[2] else "نامشخص"
     extension = Path(new_name).suffix.lower()
-    preview_text = (
-        "📋 مشخصات فایل برای آپلود\n\n"
-        f"📄 نام: {new_name}\n"
-        f"📦 حجم: {size_text}\n"
-        f"🧩 نوع: {pending[3] or extension or 'نامشخص'}\n"
-        f"⏳ مدت نگهداری در حالت آپلود سرور: {int(get_setting('file_ttl_seconds', '3600')) // 60} دقیقه\n\n"
-        "فایل هنوز روی سرور ذخیره نشده است. برای ادامه تأیید کن."
-    )
+    preview_text = t(message.from_user.id, "upload_preview", name=new_name, size=size_text, mime=pending[3] or extension or "Unknown", minutes=int(get_setting("file_ttl_seconds", "3600")) // 60)
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="✅ تأیید و آپلود روی سرور", callback_data=f"upload:yes:{pending_id}"),
-         InlineKeyboardButton(text="❌ لغو", callback_data=f"upload:no:{pending_id}")],
-        [InlineKeyboardButton(text="✏️ تغییر نام فایل", callback_data=f"upload:rename:{pending_id}")],
-        [InlineKeyboardButton(text="📣 فقط ذخیره در کانال (بدون سرور)", callback_data=f"channel:direct:{pending_id}")]
+        [InlineKeyboardButton(text=t(message.from_user.id, "confirm_upload"), callback_data=f"upload:yes:{pending_id}"),
+         InlineKeyboardButton(text=t(message.from_user.id, "cancel"), callback_data=f"upload:no:{pending_id}")],
+        [InlineKeyboardButton(text=t(message.from_user.id, "rename"), callback_data=f"upload:rename:{pending_id}")],
+        [InlineKeyboardButton(text=t(message.from_user.id, "direct_channel"), callback_data=f"channel:direct:{pending_id}")]
     ])
     await bot.edit_message_text(preview_text, chat_id=message.chat.id, message_id=preview_message_id, reply_markup=keyboard)
-    await message.answer(f"✅ نام فایل تغییر کرد: {new_name}")
+    await message.answer(t(message.from_user.id, "rename_done", name=new_name))
 
 
 @router.callback_query(F.data.startswith("upload:no:"))
