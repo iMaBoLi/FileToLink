@@ -6,6 +6,7 @@ from aiogram.types import CallbackQuery, FSInputFile, Message
 
 from config import SUPPORT_CHANNEL_ID, STORAGE_DIR
 from storage import get_channel_file, get_owned_file, save_channel_file
+from i18n import t
 
 PLUGIN_NAME = "Support channel archive"
 router = Router(name="channelstore")
@@ -14,17 +15,17 @@ router = Router(name="channelstore")
 @router.callback_query(F.data.startswith("channel:direct:"))
 async def save_direct_to_channel(callback: CallbackQuery):
     if not SUPPORT_CHANNEL_ID:
-        await callback.answer("شناسه کانال پشتیبانی در تنظیمات ثبت نشده.", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "channel_missing"), show_alert=True)
         return
     from plugins.uploads import _pending
     pending_id = callback.data.rsplit(":", 1)[1]
     pending = _pending.pop((callback.from_user.id, pending_id), None)
     if not pending:
-        await callback.answer("درخواست منقضی شده؛ فایل را دوباره بفرست.", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "channel_request_expired"), show_alert=True)
         return
     media, filename, size, mime_type, source_chat_id, source_message_id = pending
     channel_id = int(SUPPORT_CHANNEL_ID) if SUPPORT_CHANNEL_ID.lstrip("-").isdigit() else SUPPORT_CHANNEL_ID
-    await callback.answer("در حال ذخیره مستقیم در کانال...")
+    await callback.answer(t(callback.from_user.id, "channel_saving"))
     try:
         copied = await callback.bot.copy_message(chat_id=channel_id, from_chat_id=source_chat_id, message_id=source_message_id)
         code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8].upper()
@@ -39,15 +40,15 @@ async def save_direct_to_channel(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("channel:save:"))
 async def save_to_channel(callback: CallbackQuery):
     if not SUPPORT_CHANNEL_ID:
-        await callback.answer("شناسه کانال پشتیبانی در تنظیمات ربات ثبت نشده.", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "channel_missing_bot"), show_alert=True)
         return
     token = callback.data.rsplit(":", 1)[1]
     record = get_owned_file(token, callback.from_user.id)
     path = STORAGE_DIR / token
     if not record or not path.is_file():
-        await callback.answer("فایل موقت منقضی شده یا پیدا نشد.", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "channel_file_missing"), show_alert=True)
         return
-    await callback.answer("در حال ارسال فایل به کانال...")
+    await callback.answer(t(callback.from_user.id, "channel_sending"))
     try:
         channel_id = int(SUPPORT_CHANNEL_ID) if SUPPORT_CHANNEL_ID.lstrip("-").isdigit() else SUPPORT_CHANNEL_ID
         sent = await callback.bot.send_document(
@@ -71,14 +72,14 @@ async def save_to_channel(callback: CallbackQuery):
 async def get_saved_file(message: Message):
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2:
-        await message.answer("فرمت: /getfile شناسه")
+        await message.answer(t(message.from_user.id, "getfile_usage"))
         return
     record = get_channel_file(parts[1].strip().upper(), message.from_user.id)
     if not record:
-        await message.answer("فایلی با این شناسه در آرشیو حساب تو پیدا نشد.")
+        await message.answer(t(message.from_user.id, "getfile_missing"))
         return
     if not SUPPORT_CHANNEL_ID or not record.get("message_id"):
-        await message.answer("کانال آرشیو در دسترس نیست.")
+        await message.answer(t(message.from_user.id, "channel_unavailable"))
         return
     channel_id = int(SUPPORT_CHANNEL_ID) if SUPPORT_CHANNEL_ID.lstrip("-").isdigit() else SUPPORT_CHANNEL_ID
     await message.bot.copy_message(chat_id=message.chat.id, from_chat_id=channel_id, message_id=record["message_id"])
