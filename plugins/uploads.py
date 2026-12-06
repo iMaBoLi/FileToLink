@@ -71,8 +71,9 @@ async def receive_file(message: Message):
     if not TELEGRAM_API_BASE and media.file_size and media.file_size > 20 * 1024 * 1024:
         await message.answer("⚠️ برای دریافت فایل‌های بالای ۲۰ مگابایت باید Local Bot API متصل شود.")
         return
-    if MAX_FILES_PER_USER and count_user_files(message.from_user.id) >= MAX_FILES_PER_USER:
-        await message.answer(f"به سقف {MAX_FILES_PER_USER} فایل برای هر کاربر رسیده‌ای.")
+    user_limit = int(get_setting("max_files_per_user", str(MAX_FILES_PER_USER)))
+    if user_limit and count_user_files(message.from_user.id) >= user_limit:
+        await message.answer(f"به سقف {user_limit} فایل برای هر کاربر رسیده‌ای.")
         return
 
     pending_id = secrets.token_urlsafe(8)
