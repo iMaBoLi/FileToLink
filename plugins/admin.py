@@ -37,7 +37,7 @@ def admin_only(callback):
 @router.message(Command("admin"))
 async def admin_command(message: Message):
     if is_admin(message.from_user.id):
-        await message.answer("🛠 FileToLink Admin Panel" if get_user_language(message.from_user.id) == "en" else "🛠 FileToLink Admin Panel" if get_user_language(callback.from_user.id) == "en" else "🛠 پنل مدیریت پیشرفته FileToLink", reply_markup=panel_keyboard(message.from_user.id))
+        await message.answer("🛠 FileToLink Admin Panel" if get_user_language(message.from_user.id) == "en" else "🛠 پنل مدیریت پیشرفته FileToLink", reply_markup=panel_keyboard(message.from_user.id))
 
 
 @router.callback_query(F.data == "admin:open")
@@ -45,7 +45,7 @@ async def open_admin(callback: CallbackQuery):
     if not admin_only(callback):
         await callback.answer("⛔ دسترسی مخصوص مدیر است.", show_alert=True)
         return
-    await callback.message.answer("🛠 پنل مدیریت پیشرفته FileToLink", reply_markup=panel_keyboard(callback.from_user.id))
+    await callback.message.answer("🛠 FileToLink Admin Panel" if get_user_language(callback.from_user.id) == "en" else "🛠 پنل مدیریت پیشرفته FileToLink", reply_markup=panel_keyboard(callback.from_user.id))
     await callback.answer()
 
 
