@@ -290,14 +290,14 @@ async def set_plan_command(message: Message):
         return
     parts = (message.text or "").split()
     if len(parts) != 5 or not parts[1].isdigit() or not all(x.isdigit() for x in parts[2:]):
-        await message.answer("استفاده: /setplan USER_ID STORAGE_GB FILE_MB FILE_COUNT")
+        await message.answer(t(message.from_user.id, "plan_usage"))
         return
     user_id, storage_gb, file_mb, count = map(int, parts[1:])
     if not (1 <= storage_gb <= 10000 and 1 <= file_mb <= 2000 and 1 <= count <= 100000):
-        await message.answer("مقادیر خارج از محدوده هستند.")
+        await message.answer(t(message.from_user.id, "plan_range"))
         return
     set_account_plan(user_id, "premium", storage_gb * 1024**3, file_mb * 1024**2, count)
-    await message.answer(f"پلن کاربر {user_id} به‌روزرسانی شد.")
+    await message.answer(t(message.from_user.id, "plan_saved", user_id=user_id))
 
 
 @router.message(Command("setcoupon"))
@@ -306,15 +306,15 @@ async def set_coupon_command(message: Message):
         return
     parts = (message.text or "").split()
     if len(parts) not in (3, 4) or not parts[2].isdigit():
-        await message.answer("استفاده: /setcoupon CODE DISCOUNT_PERCENT [MAX_USES]")
+        await message.answer(t(message.from_user.id, "coupon_usage"))
         return
     percent = int(parts[2])
     max_uses = int(parts[3]) if len(parts) == 4 and parts[3].isdigit() else 0
     if not 1 <= percent <= 100 or (len(parts) == 4 and not parts[3].isdigit()):
-        await message.answer("درصد تخفیف باید بین ۱ تا ۱۰۰ باشد.")
+        await message.answer(t(message.from_user.id, "coupon_percent"))
         return
     create_coupon(parts[1], percent, max_uses)
-    await message.answer(f"کد تخفیف {parts[1].upper()} ساخته شد؛ تخفیف {percent}%.")
+    await message.answer(t(message.from_user.id, "coupon_created", code=parts[1].upper(), percent=percent))
 
 
 @router.message(Command("blockuser"))
@@ -323,10 +323,10 @@ async def block_user_command(message: Message):
         return
     parts = (message.text or "").split(maxsplit=2)
     if len(parts) < 2 or not parts[1].isdigit():
-        await message.answer("استفاده: /blockuser USER_ID [REASON]")
+        await message.answer(t(message.from_user.id, "block_usage"))
         return
     block_user(int(parts[1]), parts[2] if len(parts) > 2 else "")
-    await message.answer("کاربر مسدود شد.")
+    await message.answer(t(message.from_user.id, "blocked"))
 
 
 @router.message(Command("unblockuser"))
@@ -335,9 +335,9 @@ async def unblock_user_command(message: Message):
         return
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2 or not parts[1].isdigit():
-        await message.answer("استفاده: /unblockuser USER_ID")
+        await message.answer(t(message.from_user.id, "unblock_usage"))
         return
-    await message.answer("کاربر آزاد شد." if unblock_user(int(parts[1])) else "کاربر مسدود نبود.")
+    await message.answer(t(message.from_user.id, "unblocked") if unblock_user(int(parts[1])) else t(message.from_user.id, "not_blocked"))
 
 
 
@@ -347,12 +347,12 @@ async def reports_command(message: Message):
         return
     rows = list_pending_reports()
     if not rows:
-        await message.answer("گزارش در انتظار بررسی وجود ندارد.")
+        await message.answer(t(message.from_user.id, "reports_empty"))
         return
-    lines = ["گزارش‌های در انتظار بررسی:"]
+    lines = [t(message.from_user.id, "reports_title")]
     for item in rows:
-        lines.append(f"#{item['id']} | فایل: {item['token']} | کاربر: {item['reporter_id']} | دلیل: {item['reason']}")
-    lines.append("برای تعیین وضعیت: /reportdone ID reviewed یا /reportdone ID rejected")
+        lines.append(t(message.from_user.id, "reports_item", id=item["id"], token=item["token"], user_id=item["reporter_id"], reason=item["reason"]))
+    lines.append(t(message.from_user.id, "reports_help"))
     await message.answer("\n".join(lines))
 
 
@@ -362,7 +362,7 @@ async def report_done_command(message: Message):
         return
     parts = (message.text or "").split()
     if len(parts) != 3 or not parts[1].isdigit() or parts[2] not in {"reviewed", "rejected"}:
-        await message.answer("استفاده: /reportdone ID reviewed|rejected")
+        await message.answer(t(message.from_user.id, "reportdone_usage"))
         return
     ok = update_report_status(int(parts[1]), parts[2])
-    await message.answer("وضعیت گزارش ثبت شد." if ok else "گزارش پیدا نشد.")
+    await message.answer(t(message.from_user.id, "reportdone_saved") if ok else t(message.from_user.id, "reportdone_missing"))
