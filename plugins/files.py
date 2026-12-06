@@ -65,7 +65,7 @@ async def my_files(message: Message):
 async def stats(message: Message):
     data = user_stats(message.from_user.id)
     await message.answer(
-        "آمار حساب تو 📊\n\n"
+        t(message.from_user.id, "files_stats", count=data['count'], size=format_size(data['bytes']) if data['bytes'] else "0 KB", downloads=data['downloads'])
         f"تعداد فایل‌ها: {data['count']}\n"
         f"حجم کل: {format_size(data['bytes']) if data['bytes'] else '0 KB'}\n"
         f"تعداد دانلودها: {data['downloads']}"
@@ -77,7 +77,7 @@ async def file_info_callback(callback):
     token = callback.data.rsplit(":", 1)[1]
     item = get_owned_file(token, callback.from_user.id)
     if not item:
-        await callback.answer("فایل پیدا نشد.", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "file_not_found"), show_alert=True)
         return
     await callback.message.answer(
         f"📄 {item['filename']}\nحجم: {format_size(item['size'])}\n"
@@ -95,8 +95,8 @@ async def confirm_delete_file(callback):
         await callback.answer("فایل پیدا نشد.", show_alert=True)
         return
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="بله، حذف شود", callback_data=f"file:delete_yes:{token}"),
-        InlineKeyboardButton(text="انصراف", callback_data="file:delete_no")
+        InlineKeyboardButton(text=t(callback.from_user.id, "delete_confirm"), callback_data=f"file:delete_yes:{token}"),
+        InlineKeyboardButton(text=t(callback.from_user.id, "delete_cancel"), callback_data="file:delete_no")
     ]])
     await callback.message.answer(f"⚠️ فایل «{item['filename']}» حذف شود؟ لینک دانلود هم غیرفعال می‌شود.", reply_markup=keyboard)
     await callback.answer()
@@ -105,33 +105,33 @@ async def confirm_delete_file(callback):
 async def delete_file_button(callback):
     token = callback.data.rsplit(":", 1)[1]
     if delete_file(token, callback.from_user.id):
-        await callback.message.edit_text("🗑 فایل و لینک دانلودش حذف شدند.")
+        await callback.message.edit_text(t(callback.from_user.id, "delete_done"))
     else:
-        await callback.message.edit_text("فایل پیدا نشد یا قبلاً حذف شده.")
+        await callback.message.edit_text(t(callback.from_user.id, "delete_already"))
     await callback.answer()
 
 @router.callback_query(F.data == "file:delete_no")
 async def cancel_delete_file(callback):
-    await callback.message.edit_text("عملیات حذف لغو شد.")
+    await callback.message.edit_text(t(callback.from_user.id, "delete_cancelled"))
     await callback.answer()
 
 @router.message(Command("delete"))
 async def remove_file(message: Message):
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2 or not valid_token(parts[1].strip()):
-        await message.answer("فرمت صحیح: /delete TOKEN")
+        await message.answer(t(message.from_user.id, "delete_usage"))
         return
     if delete_file(parts[1].strip(), message.from_user.id):
-        await message.answer("فایل حذف شد و لینک آن غیرفعال شد.")
+        await message.answer(t(message.from_user.id, "delete_success"))
     else:
-        await message.answer("فایلی با این شناسه در حساب تو پیدا نشد.")
+        await message.answer(t(message.from_user.id, "delete_missing"))
 
 
 @router.message(Command("fileinfo"))
 async def file_info(message: Message):
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2 or not valid_token(parts[1].strip()):
-        await message.answer("فرمت صحیح: /fileinfo TOKEN")
+        await message.answer(t(message.from_user.id, "fileinfo_usage"))
         return
     item = get_owned_file(parts[1].strip(), message.from_user.id)
     if not item:
@@ -148,13 +148,13 @@ async def file_info(message: Message):
 async def rename(message: Message):
     parts = (message.text or "").split(maxsplit=2)
     if len(parts) != 3 or not valid_token(parts[1].strip()):
-        await message.answer("فرمت صحیح: /rename TOKEN نام_جدید")
+        await message.answer(t(message.from_user.id, "rename_usage"))
         return
     new_name = parts[2].strip()
     if not new_name or len(new_name) > 180 or any(ch in new_name for ch in "/\\"):
-        await message.answer("نام فایل معتبر نیست (حداکثر ۱۸۰ نویسه و بدون / یا \\).")
+        await message.answer(t(message.from_user.id, "rename_invalid"))
         return
     if not rename_file(parts[1].strip(), message.from_user.id, new_name):
         await message.answer("فایلی با این شناسه در حساب تو پیدا نشد.")
         return
-    await message.answer("نام فایل تغییر کرد. لینک قبلی همچنان معتبر است.")
+    await message.answer(t(message.from_user.id, "rename_success"))
