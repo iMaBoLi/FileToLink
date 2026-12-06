@@ -31,7 +31,8 @@ def files_keyboard(rows):
     for item in rows:
         buttons.append([
             InlineKeyboardButton(text=f"➕ ZIP: {item['filename'][:24]}", callback_data=f"zip:add:{item['token']}"),
-            InlineKeyboardButton(text="ℹ️ جزئیات", callback_data=f"file:info:{item['token']}")
+            InlineKeyboardButton(text="ℹ️ جزئیات", callback_data=f"file:info:{item['token']}"),
+            InlineKeyboardButton(text="🗑 حذف", callback_data=f"file:delete:{item['token']}")
         ])
     buttons.append([InlineKeyboardButton(text="🗜 ساخت ZIP", callback_data="zip:make"),
                     InlineKeyboardButton(text="🧹 پاک‌کردن انتخاب", callback_data="zip:clear")])
@@ -78,6 +79,34 @@ async def file_info_callback(callback):
     )
     await callback.answer()
 
+
+@router.callback_query(F.data.startswith("file:delete:"))
+async def confirm_delete_file(callback):
+    token = callback.data.rsplit(":", 1)[1]
+    item = get_owned_file(token, callback.from_user.id)
+    if not item:
+        await callback.answer("فایل پیدا نشد.", show_alert=True)
+        return
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="بله، حذف شود", callback_data=f"file:delete_yes:{token}"),
+        InlineKeyboardButton(text="انصراف", callback_data="file:delete_no")
+    ]])
+    await callback.message.answer(f"⚠️ فایل «{item['filename']}» حذف شود؟ لینک دانلود هم غیرفعال می‌شود.", reply_markup=keyboard)
+    await callback.answer()
+
+@router.callback_query(F.data.startswith("file:delete_yes:"))
+async def delete_file_button(callback):
+    token = callback.data.rsplit(":", 1)[1]
+    if delete_file(token, callback.from_user.id):
+        await callback.message.edit_text("🗑 فایل و لینک دانلودش حذف شدند.")
+    else:
+        await callback.message.edit_text("فایل پیدا نشد یا قبلاً حذف شده.")
+    await callback.answer()
+
+@router.callback_query(F.data == "file:delete_no")
+async def cancel_delete_file(callback):
+    await callback.message.edit_text("عملیات حذف لغو شد.")
+    await callback.answer()
 
 @router.message(Command("delete"))
 async def remove_file(message: Message):
