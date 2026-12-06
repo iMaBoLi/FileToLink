@@ -77,6 +77,10 @@ async def miniapp_upload(
     x_telegram_init_data: str = Header(default="")
 ):
     owner_id = _telegram_user(x_telegram_init_data)
+    if expiry_seconds != 0 and not 60 <= expiry_seconds <= 31536000:
+        raise HTTPException(status_code=422, detail="Invalid expiry value.")
+    if max_downloads.strip() and not max_downloads.strip().isdigit():
+        raise HTTPException(status_code=422, detail="Invalid download limit.")
     if password:
         if password != password_confirm:
             raise HTTPException(status_code=422, detail="Password confirmation does not match.")
@@ -137,7 +141,7 @@ async def miniapp_upload(
         expiry = None if expiry_seconds == 0 else (datetime.now(timezone.utc) + timedelta(seconds=max(60, min(expiry_seconds, 31536000)))).isoformat()
         maximum = int(max_downloads) if max_downloads.strip().isdigit() else None
         try:
-            set_file_options(token, owner_id, expiry, password.strip() or None, maximum)
+            set_file_options(token, owner_id, expiry, password or None, maximum)
         except ValueError:
             raise HTTPException(status_code=422, detail="Password must be 10–128 characters and contain letters and numbers.")
         log_activity(owner_id, "upload", f"{filename} ({size} bytes)")
@@ -306,9 +310,9 @@ async def api_file_settings(token: str, expiry_seconds: int = Form(default=3600)
     owner_id = _api_owner(x_telegram_init_data)
     if expiry_seconds < 0 or expiry_seconds > 31536000:
         raise HTTPException(status_code=422, detail="Invalid expiry value.")
-    maximum = int(max_downloads) if max_downloads.strip().isdigit() else 0
-    if maximum < 0:
+    if max_downloads.strip() and not max_downloads.strip().isdigit():
         raise HTTPException(status_code=422, detail="Invalid download limit.")
+    maximum = int(max_downloads) if max_downloads.strip() else 0
     change_password = bool(password)
     if change_password and password != password_confirm:
         raise HTTPException(status_code=422, detail="Password confirmation does not match.")
