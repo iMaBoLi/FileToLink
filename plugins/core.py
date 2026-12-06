@@ -14,6 +14,7 @@ def main_menu():
         [InlineKeyboardButton(text="📤 ارسال فایل", callback_data="menu:upload"), InlineKeyboardButton(text="📁 فایل‌های من", callback_data="menu:files")],
         [InlineKeyboardButton(text="📊 آمار من", callback_data="menu:stats"), InlineKeyboardButton(text="🔐 خرید اشتراک", callback_data="menu:subscribe")],
         [InlineKeyboardButton(text="🧰 ابزارها", callback_data="menu:tools"), InlineKeyboardButton(text="❓ راهنما", callback_data="menu:help")],
+        [InlineKeyboardButton(text="📣 آرشیو کانال", callback_data="menu:channel"), InlineKeyboardButton(text="🔗 راهنمای لینک کوتاه", callback_data="menu:short")],
         [InlineKeyboardButton(text="🛠 پنل مدیریت", callback_data="admin:open")]
     ])
 
