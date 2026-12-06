@@ -223,5 +223,9 @@
   "backup_failed": "Backup creation or upload failed. The error was recorded in backup history.",
   "backup_history_empty": "No backup history is available yet.",
   "backup_history_title": "Recent backup runs:",
-  "backup_history_item": "#{id} | {status} | {created}\n{details}"
+  "backup_history_item": "#{id} | {status} | {created}\n{details}",
+  "activity_usage": "Usage: /activity or /activity USER_ID",
+  "activity_empty": "No activity records found.",
+  "activity_title": "Recent activity:",
+  "activity_item": "#{id} | user: {user_id} | {action} | {created}\n{details}"
 }
