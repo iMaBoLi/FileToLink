@@ -8,7 +8,7 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery, FSInputFile
 
 from bot.config import MAX_FILE_SIZE_MB, STORAGE_DIR, get_base_url
-from bot.storage import add_file, get_owned_file, get_setting
+from bot.storage import add_file, get_owned_file, get_setting, file_path
 from bot.i18n import t
 
 PLUGIN_NAME = "ZIP archive tools"
@@ -26,7 +26,7 @@ def _safe_arcname(name: str) -> str:
 async def add_to_zip(callback: CallbackQuery):
     token = callback.data.rsplit(":", 1)[1]
     record = get_owned_file(token, callback.from_user.id)
-    if not record or not (STORAGE_DIR / token).is_file():
+    if not record or not file_path(token, record["filename"]).is_file():
         await callback.answer(t(callback.from_user.id, "zip_missing"), show_alert=True)
         return
     selected = _selected.setdefault(callback.from_user.id, [])
@@ -57,7 +57,7 @@ async def make_zip(callback: CallbackQuery):
     records = []
     for token in tokens:
         record = get_owned_file(token, callback.from_user.id)
-        source = STORAGE_DIR / token
+        source = file_path(token, record["filename"])
         if record and source.is_file():
             records.append((source, record["filename"]))
     if not records:
@@ -68,7 +68,7 @@ async def make_zip(callback: CallbackQuery):
     await callback.answer(t(callback.from_user.id, "zip_started"))
     status = await callback.message.answer(t(callback.from_user.id, "zip_progress", count=len(records)))
     archive_token = secrets.token_urlsafe(18)
-    destination = STORAGE_DIR / archive_token
+    destination = file_path(archive_token, "archive.zip", create=True)
     max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
     max_bytes = max_size_mb * 1024 * 1024
     try:
