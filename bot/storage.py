@@ -104,8 +104,10 @@ def initialize_storage():
         legacy = db.execute("SELECT token, filename FROM files").fetchall()
     for row in legacy:
         old_path = STORAGE_DIR / row["token"]
-        new_path = file_path(row["token"], row["filename"], create=True)
-        if old_path.is_file() and old_path != new_path and not new_path.exists():
+        category, extension = file_category(row["filename"])
+        new_path = STORAGE_DIR / "files" / category / extension / row["token"]
+        new_path.parent.mkdir(parents=True, exist_ok=True)
+        if old_path.is_file() and not new_path.exists():
             old_path.replace(new_path)
 
 
@@ -208,16 +210,17 @@ def user_stats(owner_id):
 def delete_file(token, owner_id=None):
     with _connect() as db:
         if owner_id is None:
-            row = db.execute("SELECT token FROM files WHERE token = ?", (token,)).fetchone()
-            if not row:
-                return False
+            row = db.execute("SELECT filename FROM files WHERE token = ?", (token,)).fetchone()
+        else:
+            row = db.execute("SELECT filename FROM files WHERE token = ? AND owner_id = ?", (token, owner_id)).fetchone()
+        if not row:
+            return False
+        filename = row["filename"]
+        if owner_id is None:
             db.execute("DELETE FROM files WHERE token = ?", (token,))
         else:
-            row = db.execute("SELECT token FROM files WHERE token = ? AND owner_id = ?", (token, owner_id)).fetchone()
-            if not row:
-                return False
             db.execute("DELETE FROM files WHERE token = ? AND owner_id = ?", (token, owner_id))
-    file_path(token).unlink(missing_ok=True)
+    file_path(token, filename).unlink(missing_ok=True)
     (STORAGE_DIR / token).unlink(missing_ok=True)
     return True
 
