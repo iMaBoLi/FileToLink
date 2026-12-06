@@ -79,7 +79,7 @@ async def receive_file(message: Message):
             InlineKeyboardButton(text=t(message.from_user.id, "cancel"), callback_data=f"upload:no:{pending_id}")
         ], [InlineKeyboardButton(text=t(message.from_user.id, "rename"), callback_data=f"upload:rename:{pending_id}")], [InlineKeyboardButton(text=t(message.from_user.id, "direct_channel"), callback_data=f"channel:direct:{pending_id}")]])
         uid = message.from_user.id
-        preview = t(uid, "upload_preview", name=filename, size=size_text, mime=getattr(media, "mime_type", None) or extension or "Unknown", minutes=int(get_setting("file_ttl_seconds", "3600")) // 60)
+        preview = t(uid, "upload_preview", name=filename, size=size_text, mime=getattr(media, "mime_type", None) or extension or t(uid, "unknown"), minutes=int(get_setting("file_ttl_seconds", "3600")) // 60)
         await message.answer(preview, reply_markup=keyboard)
     except Exception:
         log.exception("Incoming media handler failed")
@@ -122,7 +122,7 @@ async def handle_rename_text(message: Message, bot: Bot):
     _pending[key] = (pending[0], new_name, *pending[2:])
     size_text = format_size(pending[2]) if pending[2] else t(message.from_user.id, "unknown")
     extension = Path(new_name).suffix.lower()
-    preview_text = t(message.from_user.id, "upload_preview", name=new_name, size=size_text, mime=pending[3] or extension or "Unknown", minutes=int(get_setting("file_ttl_seconds", "3600")) // 60)
+    preview_text = t(message.from_user.id, "upload_preview", name=new_name, size=size_text, mime=pending[3] or extension or t(message.from_user.id, "unknown"), minutes=int(get_setting("file_ttl_seconds", "3600")) // 60)
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=t(message.from_user.id, "confirm_upload"), callback_data=f"upload:yes:{pending_id}"),
          InlineKeyboardButton(text=t(message.from_user.id, "cancel"), callback_data=f"upload:no:{pending_id}")],
