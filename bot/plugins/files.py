@@ -1,4 +1,5 @@
 import re
+import json
 from urllib.parse import quote
 
 from aiogram import F, Router
@@ -132,7 +133,23 @@ async def file_info(message: Message):
     if not item:
         await message.answer(t(uid, "delete_missing"))
         return
-    await message.answer(t(uid, "file_details", name=item["filename"], size=format_size(item["size"]), mime=item.get("mime_type") or t(uid, "unknown"), downloads=item["downloads"], created=item["created_at"], token=item["token"]))
+    details = t(uid, "file_details", name=item["filename"], size=format_size(item["size"]), mime=item.get("mime_type") or t(uid, "unknown"), downloads=item["downloads"], created=item["created_at"], token=item["token"])
+    try:
+        metadata = json.loads(item.get("metadata_json") or "{}")
+    except (TypeError, ValueError):
+        metadata = {}
+    parts = []
+    if metadata.get("width") and metadata.get("height"):
+        parts.append("{}x{}".format(metadata["width"], metadata["height"]))
+    if metadata.get("duration_seconds"):
+        parts.append("{} s".format(metadata["duration_seconds"]))
+    if metadata.get("format"):
+        parts.append(str(metadata["format"]))
+    if metadata.get("entries") is not None:
+        parts.append(t(uid, "metadata_entries", count=metadata["entries"]))
+    if parts:
+        details += "\n" + t(uid, "metadata_details", details=" · ".join(parts))
+    await message.answer(details)
 
 
 @router.message(Command("rename"))
