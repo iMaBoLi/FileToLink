@@ -137,6 +137,7 @@ async def hello(message: Message):
 
 - `/setformats all` allows all file extensions.
 - `/setformats .pdf,.zip,.mp4,.jpg,.png` restricts uploads to the listed extensions.
+- The `/admin` format keyboard can toggle common extensions individually; when all formats are enabled, a toggle excludes only the selected extension.
 - The admin panel can change the configured per-file size to 200 MB, 500 MB, or 1 GB. Actual Telegram download limits still depend on whether a Local Bot API Server is configured.
 
 
@@ -209,7 +210,7 @@ Telegram Local Bot API in `--local` mode removes the cloud download size limit a
 ### محدودیت‌های باقی‌مانده
 - پرداخت آنلاین هنوز پیاده‌سازی نشده است؛ درخواست اشتراک و بررسی آن دستی است. درصد کد تخفیف در درخواست ثبت و به ادمین نمایش داده می‌شود تا هنگام توافق/پرداخت دستی لحاظ شود.
 - اسکن بدافزار فعلاً در این نسخه غیرفعال و از مسیر آپلود حذف شده است. بکاپ S3 برای فعال‌شدن به مقصد و کلیدهای آن در Railway Variables نیاز دارد.
-- داشبورد کامل مدیریت فایل در مینی‌اپ و لینک‌های سفارشی دائمی هنوز تکمیل نشده‌اند.
+- لینک‌های سفارشی دائمی Premium هنوز تکمیل نشده‌اند؛ داشبورد و فایل‌منیجر مینی‌اپ در این نسخه اضافه شده‌اند.
 - تاریخچه فعالیت مدیر با دستور `/activity` و فیلتر `/activity USER_ID` قابل مشاهده است.
 
 - `/invite` لینک دعوت اختصاصی می‌سازد؛ پس از اولین آپلود کاربر دعوت‌شده، ۱۰۰ مگابایت فضای اضافه به هر دو حساب داده می‌شود.
