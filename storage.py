@@ -54,6 +54,16 @@ def initialize_storage():
                 db.execute("ALTER TABLE files ADD COLUMN expires_at TEXT")
             except sqlite3.OperationalError:
                 pass
+        legacy_rows = db.execute("SELECT token, created_at FROM files WHERE expires_at IS NULL").fetchall()
+        for legacy in legacy_rows:
+            try:
+                created = datetime.fromisoformat(legacy["created_at"])
+                if created.tzinfo is None:
+                    created = created.replace(tzinfo=timezone.utc)
+                expiry = (created + timedelta(hours=1)).isoformat()
+                db.execute("UPDATE files SET expires_at = ? WHERE token = ?", (expiry, legacy["token"]))
+            except (TypeError, ValueError):
+                db.execute("UPDATE files SET expires_at = ? WHERE token = ?", (datetime.now(timezone.utc).isoformat(), legacy["token"]))
         db.execute("CREATE INDEX IF NOT EXISTS idx_files_owner ON files(owner_id, created_at)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_files_expiry ON files(expires_at)")
         db.execute("""CREATE TABLE IF NOT EXISTS bot_settings (
