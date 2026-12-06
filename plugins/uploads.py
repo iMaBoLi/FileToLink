@@ -2,6 +2,7 @@ import asyncio
 import logging
 import re
 import secrets
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
@@ -16,6 +17,7 @@ PLUGIN_NAME = "Upload handler"
 log = logging.getLogger("filetolink.uploads")
 router = Router(name="uploads")
 _pending = {}
+_rename_waiting = {}
 
 
 def safe_filename(name):
@@ -46,7 +48,7 @@ def get_media(message):
     if message.video_note:
         return message.video_note, "video-note.mp4"
     if message.photo:
-        return message.photo[-1], "photo.jpg"
+        return message.photo[-1], "image.jpg"
     if message.sticker:
         return message.sticker, "sticker.webp"
     return None, None
@@ -59,6 +61,12 @@ async def receive_file(message: Message):
         await message.answer("این نوع فایل پشتیبانی نمی‌شود.")
         return
     filename = safe_filename(original_name)
+    if filename in {"image.jpg", "photo.jpg", "document", "video.mp4", "audio"}:
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        suffix = secrets.token_hex(2)
+        extension = Path(filename).suffix or ".bin"
+        prefix = "image" if message.photo else Path(filename).stem
+        filename = f"{prefix}_{stamp}_{suffix}{extension}"
     extension = Path(filename).suffix.lower()
     pending_id = secrets.token_urlsafe(8)
     _pending[(message.from_user.id, pending_id)] = (media, filename, media.file_size or 0, getattr(media, "mime_type", None), message.chat.id, message.message_id)
@@ -66,7 +74,7 @@ async def receive_file(message: Message):
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="✅ تأیید و آپلود روی سرور", callback_data=f"upload:yes:{pending_id}"),
         InlineKeyboardButton(text="❌ لغو", callback_data=f"upload:no:{pending_id}")
-    ], [InlineKeyboardButton(text="📣 فقط ذخیره در کانال (بدون سرور)", callback_data=f"channel:direct:{pending_id}")]])
+    ], [InlineKeyboardButton(text="✏️ تغییر نام فایل", callback_data=f"upload:rename:{pending_id}")], [InlineKeyboardButton(text="📣 فقط ذخیره در کانال (بدون سرور)", callback_data=f"channel:direct:{pending_id}")]])
     await message.answer(
         "📋 مشخصات فایل برای آپلود\n\n"
         f"📄 نام: {filename}\n"
@@ -77,6 +85,40 @@ async def receive_file(message: Message):
         reply_markup=keyboard
     )
 
+
+@router.callback_query(F.data.startswith("upload:rename:"))
+async def ask_rename(callback: CallbackQuery):
+    pending_id = callback.data.rsplit(":", 1)[1]
+    key = (callback.from_user.id, pending_id)
+    if key not in _pending:
+        await callback.answer("درخواست منقضی شده است.", show_alert=True)
+        return
+    _rename_waiting[callback.from_user.id] = pending_id
+    await callback.message.answer("✏️ نام جدید فایل را بفرست. پسوند فایل به‌صورت خودکار حفظ می‌شود.")
+    await callback.answer()
+
+@router.message(F.text)
+async def handle_rename_text(message: Message):
+    pending_id = _rename_waiting.pop(message.from_user.id, None)
+    if not pending_id:
+        return
+    key = (message.from_user.id, pending_id)
+    pending = _pending.get(key)
+    if not pending:
+        await message.answer("درخواست تغییر نام منقضی شده؛ فایل را دوباره ارسال کن.")
+        return
+    raw = (message.text or "").strip()
+    if not raw or len(raw) > 160 or any(ch in raw for ch in "/\\\\") or raw.startswith("."):
+        await message.answer("نام معتبر نیست؛ حداکثر ۱۶۰ نویسه و بدون / یا \\\\ بفرست.")
+        return
+    old_ext = Path(pending[1]).suffix
+    new_name = safe_filename(raw)
+    if not Path(new_name).suffix:
+        new_name += old_ext
+    elif Path(new_name).suffix.lower() != old_ext.lower() and old_ext:
+        new_name = Path(new_name).stem + old_ext
+    _pending[key] = (pending[0], new_name, *pending[2:])
+    await message.answer(f"✅ نام فایل تغییر کرد: {new_name}\\nحالا روی پیام مشخصات فایل، تأیید آپلود را بزن.")
 
 @router.callback_query(F.data.startswith("upload:no:"))
 async def cancel_upload(callback: CallbackQuery):
@@ -149,7 +191,6 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
             await status.edit_text("⚠️ محدودیت ۲۰ مگابایت Bot API ابری اجازه دریافت این فایل را نمی‌دهد.")
             return
         add_file(token, callback.from_user.id, filename, actual_size, mime_type)
-        base_url = get_base_url()
         ttl = int(get_setting("file_ttl_seconds", "3600"))
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🔗 لینک کوتاه رایگان", callback_data=f"short:create:{token}")],
@@ -157,21 +198,13 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
              InlineKeyboardButton(text="➕ افزودن به ZIP", callback_data=f"zip:add:{token}")],
             [InlineKeyboardButton(text="💾 ذخیره در کانال پشتیبانی", callback_data=f"channel:save:{token}")]
         ])
-        if base_url:
-            url = f"{base_url}/d/{token}/{quote(filename)}"
-            await status.edit_text(
-                "✅ فایل روی سرور ذخیره شد.\n\n"
-                f"📄 نام: {filename}\n📦 حجم: {format_size(actual_size)}\n"
-                f"⏳ حذف خودکار در {ttl // 60} دقیقه\n"
-                f"🔗 لینک مستقیم:\n{url}\n\nشناسه: {token}",
-                reply_markup=keyboard
-            )
-        else:
-            await status.edit_text(
-                f"✅ فایل ذخیره شد.\n📄 {filename}\n📦 {format_size(actual_size)}\nشناسه: {token}\n"
-                "برای لینک مستقیم ابتدا دامنه عمومی Railway را فعال کن.",
-                reply_markup=keyboard
-            )
+        await status.edit_text(
+            "✅ فایل با موفقیت روی سرور ذخیره شد.\\n\\n"
+            f"📄 نام: {filename}\\n📦 حجم: {format_size(actual_size)}\\n"
+            f"⏳ حذف خودکار در {ttl // 60} دقیقه\\n"
+            "برای دریافت، لینک کوتاه درآمدزا را بساز.",
+            reply_markup=keyboard
+        )
     except Exception:
         log.exception("Could not save incoming file")
         destination.unlink(missing_ok=True)
