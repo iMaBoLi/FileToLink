@@ -11,6 +11,31 @@ PLUGIN_NAME = "Support channel archive"
 router = Router(name="channelstore")
 
 
+@router.callback_query(F.data.startswith("channel:direct:"))
+async def save_direct_to_channel(callback: CallbackQuery):
+    if not SUPPORT_CHANNEL_ID:
+        await callback.answer("شناسه کانال پشتیبانی در تنظیمات ثبت نشده.", show_alert=True)
+        return
+    from plugins.uploads import _pending
+    pending_id = callback.data.rsplit(":", 1)[1]
+    pending = _pending.pop((callback.from_user.id, pending_id), None)
+    if not pending:
+        await callback.answer("درخواست منقضی شده؛ فایل را دوباره بفرست.", show_alert=True)
+        return
+    media, filename, size, mime_type, source_chat_id, source_message_id = pending
+    channel_id = int(SUPPORT_CHANNEL_ID) if SUPPORT_CHANNEL_ID.lstrip("-").isdigit() else SUPPORT_CHANNEL_ID
+    await callback.answer("در حال ذخیره مستقیم در کانال...")
+    try:
+        copied = await callback.bot.copy_message(chat_id=channel_id, from_chat_id=source_chat_id, message_id=source_message_id)
+        code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8].upper()
+        save_channel_file(code, callback.from_user.id, filename, media.file_id, copied.message_id)
+        await callback.message.edit_text(
+            f"✅ فایل مستقیماً در کانال پشتیبانی ذخیره شد؛ روی سرور FileToLink آپلود نشد.\\n"
+            f"📄 {filename}\\n🆔 شناسه دائمی: {code}\\n"
+            f"دریافت دوباره: /getfile {code}"
+        )
+    except Exception:
+        await callback.message.answer("❌ ذخیره مستقیم در کانال انجام نشد. دسترسی ادمین و اجازه ارسال/کپی پیام ربات را بررسی کن.")
 @router.callback_query(F.data.startswith("channel:save:"))
 async def save_to_channel(callback: CallbackQuery):
     if not SUPPORT_CHANNEL_ID:
