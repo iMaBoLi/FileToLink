@@ -74,6 +74,12 @@ async def receive_file(message: Message, bot: Bot):
     if media.file_size and media.file_size > max_size:
         await message.answer(f"⛔ حجم فایل از سقف {max_size_mb} مگابایت بیشتره.")
         return
+    if not TELEGRAM_API_BASE and media.file_size and media.file_size > 20 * 1024 * 1024:
+        await message.answer(
+            "⚠️ این فایل از محدودیت ۲۰ مگابایت Bot API ابری تلگرام بزرگ‌تره. "
+            "برای دریافتش باید Local Bot API Server راه‌اندازی و به ربات متصل بشه."
+        )
+        return
     if MAX_FILES_PER_USER and count_user_files(message.from_user.id) >= MAX_FILES_PER_USER:
         await message.answer(f"به سقف {MAX_FILES_PER_USER} فایل برای هر کاربر رسیده‌ای.")
         return
