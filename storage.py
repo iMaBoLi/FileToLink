@@ -218,3 +218,12 @@ def get_admin_stats():
             "FROM files"
         ).fetchone()
         return dict(row)
+
+
+def update_file_metadata(token: str, owner_id: int, filename: str, size: int) -> bool:
+    with _connect() as db:
+        cursor = db.execute(
+            "UPDATE files SET filename = ?, size = ? WHERE token = ? AND owner_id = ?",
+            (filename, size, token, owner_id),
+        )
+        return cursor.rowcount > 0
