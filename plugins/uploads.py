@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatAction
-from aiogram.types import Message
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from config import (
     MAX_FILE_SIZE,
@@ -139,12 +139,16 @@ async def receive_file(message: Message, bot: Bot):
             return
 
         url = f"{base_url}/d/{token}/{quote(filename)}"
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="🗜 فشرده‌سازی فایل", callback_data=f"compress:{token}")
+        ]])
         await status.edit_text(
             "✅ فایل آماده دانلود است!\n\n"
             f"📄 نام: {filename}\n"
             f"📦 حجم: {format_size(actual_size)}\n\n"
             f"🔗 لینک مستقیم:\n{url}\n\n"
-            f"شناسه فایل: {token}"
+            f"شناسه فایل: {token}",
+            reply_markup=keyboard
         )
     except Exception:
         log.exception("Could not save incoming file")
