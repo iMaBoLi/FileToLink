@@ -23,14 +23,14 @@ def _compress(source: Path, output: Path, filename: str) -> str:
             "ffmpeg", "-y", "-i", str(source), "-vf",
             "scale=trunc(min(1280\\,iw)/2)*2:-2", "-c:v", "libx264",
             "-preset", "veryfast", "-crf", "28", "-c:a", "aac",
-            "-b:a", "128k", str(output),
+            "-b:a", "128k", "-f", "mp4", str(output),
         ]
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return filename
     if suffix in {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}:
         command = [
             "ffmpeg", "-y", "-i", str(source), "-vn",
-            "-codec:a", "libmp3lame", "-b:a", "128k", str(output),
+            "-codec:a", "libmp3lame", "-b:a", "128k", "-f", "mp3", str(output),
         ]
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return Path(filename).stem + ".mp3"
