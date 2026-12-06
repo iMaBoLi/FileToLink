@@ -59,6 +59,7 @@ async def receive_file(message: Message):
         await message.answer("این نوع فایل پشتیبانی نمی‌شود.")
         return
     filename = safe_filename(original_name)
+    extension = Path(filename).suffix.lower()
     pending_id = secrets.token_urlsafe(8)
     _pending[(message.from_user.id, pending_id)] = (media, filename, media.file_size or 0, getattr(media, "mime_type", None), message.chat.id, message.message_id)
     size_text = format_size(media.file_size) if media.file_size else "نامشخص"
