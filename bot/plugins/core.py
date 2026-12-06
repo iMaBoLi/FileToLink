@@ -76,4 +76,4 @@ async def plugins_command(message: Message):
 async def invite_command(message: Message):
     me = await message.bot.get_me()
     link = f"https://t.me/{me.username}?start=ref_{message.from_user.id}"
-    await message.answer(f"لینک دعوت اختصاصی تو:\n{link}\nبا اولین آپلود دوستت، ۱۰۰ مگابایت فضای اضافه برای هر دوی شما فعال می‌شود.")
+    await message.answer(t(message.from_user.id, "invite_text", url=link))
