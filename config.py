@@ -10,6 +10,9 @@ STORAGE_DIR = Path(
     or os.getenv("RAILWAY_VOLUME_MOUNT_PATH")
     or "./storage"
 )
+# Set DATABASE_URL to a Railway PostgreSQL service URL to use managed Postgres.
+# If it is empty, the app falls back to SQLite in STORAGE_DIR.
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DATABASE_PATH = STORAGE_DIR / "filetolink.sqlite3"
 MAX_FILE_SIZE_MB = max(1, int(os.getenv("MAX_FILE_SIZE_MB", "20")))
 MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024
