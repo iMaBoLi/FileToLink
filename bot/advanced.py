@@ -107,14 +107,26 @@ def set_account_plan(user_id, plan, storage_limit, file_size_limit, file_count_l
             (plan, int(storage_limit), int(file_size_limit), int(file_count_limit), int(user_id)))
 
 
+def validate_file_password(password):
+    value = password or ""
+    if len(value) < 10 or len(value) > 128:
+        return False
+    return any(char.isalpha() for char in value) and any(char.isdigit() for char in value)
+
+
+def _hash_file_password(password):
+    import secrets
+    salt = secrets.token_bytes(16)
+    rounds = 600000
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, rounds)
+    return "pbkdf2-sha256$" + str(rounds) + "$" + salt.hex() + "$" + digest.hex()
+
+
 def set_file_options(token, owner_id, expires_at=None, password=None,
                      max_downloads=None, description=None, public_slug=None):
-    if password:
-        salt = __import__("secrets").token_bytes(16)
-        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310000)
-        password_hash = "pbkdf2$" + salt.hex() + "$" + digest.hex()
-    else:
-        password_hash = None
+    if password and not validate_file_password(password):
+        raise ValueError("password_policy")
+    password_hash = _hash_file_password(password) if password else None
     with _connect() as db:
         return db.execute("""UPDATE files SET expires_at=?, password_hash=?, max_downloads=?,
             description=?, public_slug=? WHERE token=? AND owner_id=?""",
@@ -122,19 +134,44 @@ def set_file_options(token, owner_id, expires_at=None, password=None,
              token, int(owner_id))).rowcount > 0
 
 
+def update_file_settings(token, owner_id, expires_at, max_downloads,
+                         password=None, change_password=False, clear_password=False):
+    with _connect() as db:
+        row = db.execute("SELECT password_hash FROM files WHERE token=? AND owner_id=?",
+                         (token, int(owner_id))).fetchone()
+        if not row:
+            return False
+        password_hash = row["password_hash"]
+        if clear_password:
+            password_hash = None
+        elif change_password:
+            if not validate_file_password(password):
+                raise ValueError("password_policy")
+            password_hash = _hash_file_password(password)
+        return db.execute("""UPDATE files SET expires_at=?, max_downloads=?, password_hash=?
+            WHERE token=? AND owner_id=?""",
+            (expires_at, max_downloads, password_hash, token, int(owner_id))).rowcount > 0
+
+
 def verify_file_password(record, password):
     expected = record.get("password_hash")
     if not expected:
         return True
-    if expected.startswith("pbkdf2$"):
-        try:
+    try:
+        if expected.startswith("pbkdf2-sha256$"):
+            _, rounds, salt_hex, digest_hex = expected.split("$", 3)
+            iterations = int(rounds)
+        elif expected.startswith("pbkdf2$"):
             _, salt_hex, digest_hex = expected.split("$", 2)
-            actual = hashlib.pbkdf2_hmac("sha256", (password or "").encode(), bytes.fromhex(salt_hex), 310000).hex()
-            return hmac.compare_digest(digest_hex, actual)
-        except (ValueError, TypeError):
-            return False
-    actual = hashlib.sha256((password or "").encode()).hexdigest()
-    return hmac.compare_digest(expected, actual)
+            iterations = 310000
+        else:
+            actual = hashlib.sha256((password or "").encode()).hexdigest()
+            return hmac.compare_digest(expected, actual)
+        actual = hashlib.pbkdf2_hmac("sha256", (password or "").encode(),
+                                     bytes.fromhex(salt_hex), iterations).hex()
+        return hmac.compare_digest(digest_hex, actual)
+    except (ValueError, TypeError):
+        return False
 
 
 def can_download(record):
