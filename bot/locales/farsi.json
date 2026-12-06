@@ -223,5 +223,9 @@
   "backup_failed": "ساخت یا ارسال بکاپ ناموفق بود. گزارش خطا در تاریخچه بکاپ ثبت شد.",
   "backup_history_empty": "هنوز سابقه‌ای از بکاپ ثبت نشده است.",
   "backup_history_title": "آخرین عملیات بکاپ:",
-  "backup_history_item": "#{id} | {status} | {created}\n{details}"
+  "backup_history_item": "#{id} | {status} | {created}\n{details}",
+  "activity_usage": "استفاده: /activity یا /activity USER_ID",
+  "activity_empty": "فعالیتی برای نمایش وجود ندارد.",
+  "activity_title": "آخرین فعالیت‌های ثبت‌شده:",
+  "activity_item": "#{id} | کاربر: {user_id} | {action} | {created}\n{details}"
 }
