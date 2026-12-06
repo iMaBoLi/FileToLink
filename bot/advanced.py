@@ -23,6 +23,15 @@ def initialize_advanced_storage(db, postgres=False):
         max_uses INTEGER NOT NULL DEFAULT 0, used_count INTEGER NOT NULL DEFAULT 0,
         expires_at TEXT, active INTEGER NOT NULL DEFAULT 1
     )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS coupon_redemptions (
+        id BIGSERIAL PRIMARY KEY, code TEXT NOT NULL, user_id BIGINT NOT NULL,
+        request_id BIGINT, discount_percent INTEGER NOT NULL, created_at TEXT NOT NULL,
+        UNIQUE(code, user_id)
+    )""" if postgres else """CREATE TABLE IF NOT EXISTS coupon_redemptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, user_id BIGINT NOT NULL,
+        request_id BIGINT, discount_percent INTEGER NOT NULL, created_at TEXT NOT NULL,
+        UNIQUE(code, user_id)
+    )""")
     db.execute("""CREATE TABLE IF NOT EXISTS referrals (
         inviter_id BIGINT NOT NULL, invitee_id BIGINT PRIMARY KEY,
         reward_granted INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
@@ -255,3 +264,57 @@ def update_report_status(report_id, status):
     with _connect() as db:
         return db.execute("UPDATE file_reports SET status=? WHERE id=?",
                           (status, int(report_id))).rowcount > 0
+
+
+def create_subscription_request_with_coupon(user_id, username, full_name, coupon_code=None):
+    """Create a subscription request and redeem its coupon atomically."""
+    from bot.storage import _IS_POSTGRES
+
+    user_id = int(user_id)
+    ensure_account(user_id)
+    now = _now().isoformat()
+    code = (coupon_code or "").strip().upper() or None
+    with _connect() as db:
+        discount = 0
+        if code:
+            coupon = db.execute(
+                "SELECT discount_percent FROM coupons WHERE code=? AND active=1",
+                (code,)
+            ).fetchone()
+            if not coupon:
+                return {"ok": False, "reason": "invalid"}
+            discount = int(coupon["discount_percent"])
+            updated = db.execute(
+                """UPDATE coupons SET used_count=used_count+1
+                   WHERE code=? AND active=1
+                   AND (max_uses=0 OR used_count<max_uses)
+                   AND (expires_at IS NULL OR expires_at>?)""",
+                (code, now)
+            )
+            if updated.rowcount != 1:
+                return {"ok": False, "reason": "expired_or_used"}
+            try:
+                db.execute(
+                    """INSERT INTO coupon_redemptions
+                       (code,user_id,request_id,discount_percent,created_at)
+                       VALUES (?,?,NULL,?,?)""",
+                    (code, user_id, discount, now)
+                )
+            except Exception as exc:
+                raise ValueError("coupon_already_used") from exc
+
+        query = """INSERT INTO subscription_requests
+                   (user_id,username,full_name,status,created_at,coupon_code,discount_percent)
+                   VALUES (?,?,?,'pending',?,?,?)"""
+        params = (user_id, username or "", full_name or "", now, code, discount)
+        if _IS_POSTGRES:
+            request_id = int(db.execute(query + " RETURNING id", params).fetchone()["id"])
+        else:
+            request_id = int(db.execute(query, params).lastrowid)
+        if code:
+            db.execute(
+                "UPDATE coupon_redemptions SET request_id=? WHERE code=? AND user_id=?",
+                (request_id, code, user_id)
+            )
+        return {"ok": True, "request_id": request_id, "coupon_code": code,
+                "discount_percent": discount}
