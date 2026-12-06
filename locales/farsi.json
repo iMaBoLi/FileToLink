@@ -167,5 +167,7 @@
   "pending": "در انتظار بررسی",
   "rejected": "رد شده",
   "unknown": "نامشخص",
-  "progress_total": " از {total}"
+  "progress_total": " از {total}",
+  "no_username": "ندارد",
+  "zip_named": "➕ ZIP: {name}"
 }
