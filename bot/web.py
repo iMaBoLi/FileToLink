@@ -284,7 +284,7 @@ async def api_rename_file(token: str, filename: str = Form(...),
                           x_telegram_init_data: str = Header(default="")):
     owner_id = _api_owner(x_telegram_init_data)
     filename = Path(filename or "").name
-    filename = re.sub(r"[\\\\/\\x00-\\x1f]", "_", filename).strip(" .")[:180]
+    filename = re.sub(r"[\\/\x00-\x1f]", "_", filename).strip(" .")[:180]
     if not filename:
         raise HTTPException(status_code=422, detail="Enter a valid filename.")
     from bot.storage import get_owned_file
