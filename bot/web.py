@@ -77,6 +77,7 @@ async def miniapp_upload(
     if not rate_limit(f"upload:{owner_id}", 20, 60):
         raise HTTPException(status_code=429, detail="Too many upload requests.")
     account = ensure_account(owner_id)
+    limit_mb = min(limit_mb, max(1, account["file_size_limit"] // (1024 * 1024)))
     usage_check = account_can_upload(owner_id, 0)
     if usage_check["usage"]["count"] >= account["file_count_limit"]:
         raise HTTPException(status_code=429, detail="Your plan file-count limit has been reached.")
