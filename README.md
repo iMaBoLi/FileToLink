@@ -110,8 +110,8 @@ async def hello(message: Message):
 | HOST | پیش‌فرض 0.0.0.0 |
 | STORAGE_DIR | مسیر ذخیره فایل؛ پیش‌فرض مسیر Volume یا ./storage |
 | BASE_URL | اختیاری؛ دامنه Railway خودکار تشخیص داده می‌شود |
-| MAX_FILE_SIZE_MB | سقف حجم هر فایل؛ پیش‌فرض 20 |
-| MAX_FILES_PER_USER | سقف تعداد فایل هر کاربر؛ پیش‌فرض 0 یعنی نامحدود |
+| MAX_FILE_SIZE_MB | سقف حجم هر فایل؛ پیش‌فرض 200 |
+| MAX_FILES_PER_USER | سقف تعداد فایل هر کاربر؛ پیش‌فرض 0 یعنی نامحدود |\n| SUPPORT_CHANNEL_ID | شناسه کانال آرشیو؛ ربات باید در کانال ادمین باشد |
 | PLUGINS_DISABLED | نام پلاگین‌های غیرفعال، جداشده با کاما |
 
 ## نکات امنیتی و محدودیت‌ها
@@ -153,3 +153,14 @@ The repository includes a separate Local Bot API service Dockerfile at `telegram
 On the first FileToLink startup with `TELEGRAM_API_BASE` configured, the app calls Telegram's cloud `logOut` method once before connecting to the local API. A marker is stored in the existing FileToLink storage volume to prevent repeating this migration on later restarts. Keep the FileToLink storage volume attached. Do not run another instance of this bot against the cloud Bot API after migration.
 
 Telegram Local Bot API in `--local` mode removes the cloud download size limit and supports uploads up to 2000 MB. The FileToLink app's own configured limit still applies. The Local Bot API server is built from the official `tdlib/telegram-bot-api` source.
+
+## قابلیت‌های نسخه جدید
+
+- قبل از ذخیره روی سرور، نام، حجم و نوع فایل نمایش داده می‌شود و کاربر باید آپلود را تأیید کند.
+- کاربر می‌تواند به‌جای سرور، فایل را مستقیماً به کانال پشتیبانی کپی کند. این مسیر فایل را در Volume سرور ذخیره نمی‌کند.
+- برای آرشیو کانالی، متغیر `SUPPORT_CHANNEL_ID` را در Railway تنظیم کن و ربات را در کانال ادمین کن. کاربران می‌توانند با `/getfile CODE` فایل آرشیوشده خودشان را بازیابی کنند.
+- فایل‌های سروری به‌صورت پیش‌فرض یک ساعت پس از آپلود منقضی می‌شوند؛ پاک‌سازی هر ۶۰ ثانیه اجرا می‌شود و لینک کوتاه و مستقیم نیز پس از انقضا غیرفعال می‌شوند.
+- دکمه «لینک کوتاه رایگان» آدرس `/s/CODE` را روی دامنه خود ربات می‌سازد؛ سرویس کوتاه‌کننده بیرونی یا هزینه جداگانه ندارد.
+- در «فایل‌های من» برای هر فایل دکمه حذف با تأیید نهایی وجود دارد.
+- پنل `/admin` شامل سقف حجم (تا ۲۰۰۰ مگابایت)، زمان نگهداری، سقف تعداد فایل کاربر، فرمت‌های مجاز، آمار، وضعیت کانال و حذف فایل است.
+- دستورهای مدیریتی: `/setsize MB`، `/setttl SECONDS`، `/setuserlimit COUNT`، `/setformats all` و `/admin_delete TOKEN`.
