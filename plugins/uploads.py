@@ -59,23 +59,6 @@ async def receive_file(message: Message):
         await message.answer("این نوع فایل پشتیبانی نمی‌شود.")
         return
     filename = safe_filename(original_name)
-    max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
-    allowed = get_setting("allowed_extensions", "*")
-    extension = Path(filename).suffix.lower()
-    if allowed != "*" and extension not in {item for item in allowed.split(",") if item}:
-        await message.answer(f"⛔ فرمت {extension or 'بدون پسوند'} مجاز نیست.")
-        return
-    if media.file_size and media.file_size > max_size_mb * 1024 * 1024:
-        await message.answer(f"⛔ حجم فایل از سقف {max_size_mb} مگابایت بیشتر است.")
-        return
-    if not TELEGRAM_API_BASE and media.file_size and media.file_size > 20 * 1024 * 1024:
-        await message.answer("⚠️ برای دریافت فایل‌های بالای ۲۰ مگابایت باید Local Bot API متصل شود.")
-        return
-    user_limit = int(get_setting("max_files_per_user", str(MAX_FILES_PER_USER)))
-    if user_limit and count_user_files(message.from_user.id) >= user_limit:
-        await message.answer(f"به سقف {user_limit} فایل برای هر کاربر رسیده‌ای.")
-        return
-
     pending_id = secrets.token_urlsafe(8)
     _pending[(message.from_user.id, pending_id)] = (media, filename, media.file_size or 0, getattr(media, "mime_type", None), message.chat.id, message.message_id)
     size_text = format_size(media.file_size) if media.file_size else "نامشخص"
@@ -110,6 +93,22 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
         await callback.answer("درخواست منقضی شده؛ فایل را دوباره بفرست.", show_alert=True)
         return
     media, filename, expected_size, mime_type = pending[:4]
+    max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
+    if expected_size and expected_size > max_size_mb * 1024 * 1024:
+        await callback.answer(f"حجم فایل از سقف {max_size_mb} مگابایت بیشتر است.", show_alert=True)
+        return
+    extension = Path(filename).suffix.lower()
+    allowed = get_setting("allowed_extensions", "*")
+    if allowed != "*" and extension not in {item for item in allowed.split(",") if item}:
+        await callback.answer("فرمت این فایل مجاز نیست.", show_alert=True)
+        return
+    if not TELEGRAM_API_BASE and expected_size > 20 * 1024 * 1024:
+        await callback.answer("برای آپلود سروری فایل بالای ۲۰ مگابایت، Local Bot API لازم است.", show_alert=True)
+        return
+    user_limit = int(get_setting("max_files_per_user", str(MAX_FILES_PER_USER)))
+    if user_limit and count_user_files(callback.from_user.id) >= user_limit:
+        await callback.answer(f"به سقف {user_limit} فایل رسیده‌ای.", show_alert=True)
+        return
     await callback.answer("آپلود شروع شد.")
     status = await callback.message.edit_text("⏳ در حال دریافت فایل و ذخیره روی سرور...")
     token = secrets.token_urlsafe(18)
