@@ -8,9 +8,9 @@ from pathlib import Path
 from aiogram import F, Router
 from aiogram.types import CallbackQuery
 
-from config import STORAGE_DIR
-from storage import get_owned_file, update_file_metadata
-from i18n import t
+from bot.config import STORAGE_DIR
+from bot.storage import get_owned_file, update_file_metadata
+from bot.i18n import t
 
 PLUGIN_NAME = "File compression"
 router = Router(name="compress")

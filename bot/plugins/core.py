@@ -1,10 +1,10 @@
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
 
-from config import MAX_FILE_SIZE_MB
-from i18n import t
-from storage import get_setting, set_user_language
+from bot.config import MAX_FILE_SIZE_MB, get_base_url
+from bot.i18n import t
+from bot.storage import get_setting, set_user_language
 
 PLUGIN_NAME = "Core commands"
 router = Router(name="core")
@@ -16,6 +16,7 @@ def main_menu(user_id):
         [InlineKeyboardButton(text=t(user_id, "stats"), callback_data="menu:stats"), InlineKeyboardButton(text=t(user_id, "subscribe"), callback_data="menu:subscribe")],
         [InlineKeyboardButton(text=t(user_id, "tools"), callback_data="menu:tools"), InlineKeyboardButton(text=t(user_id, "help"), callback_data="menu:help")],
         [InlineKeyboardButton(text=t(user_id, "channel"), callback_data="menu:channel"), InlineKeyboardButton(text=t(user_id, "language_button"), callback_data="language:open")],
+        *([[InlineKeyboardButton(text=t(user_id, "miniapp_open"), web_app=WebAppInfo(url=get_base_url() + "/app"))]] if get_base_url() else []),
         [InlineKeyboardButton(text=t(user_id, "admin"), callback_data="admin:open")]
     ])
 

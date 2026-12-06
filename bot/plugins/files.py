@@ -5,9 +5,9 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from config import get_base_url
-from i18n import t
-from storage import delete_file, get_owned_file, list_user_files, rename_file, user_stats
+from bot.config import get_base_url
+from bot.i18n import t
+from bot.storage import delete_file, get_owned_file, list_user_files, rename_file, user_stats
 
 PLUGIN_NAME = "File manager"
 router = Router(name="files")

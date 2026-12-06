@@ -3,7 +3,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from config import DATABASE_URL, DATABASE_PATH, STORAGE_DIR
+from bot.config import DATABASE_URL, DATABASE_PATH, STORAGE_DIR
 
 _IS_POSTGRES = bool(DATABASE_URL)
 

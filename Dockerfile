@@ -17,4 +17,4 @@ COPY . .
 RUN mkdir -p /app/storage
 EXPOSE 8000
 
-CMD ["python", "app.py"]
+CMD ["python3", "-m", "bot"]

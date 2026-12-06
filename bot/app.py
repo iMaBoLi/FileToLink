@@ -6,10 +6,10 @@ from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 import uvicorn
 
-from config import BOT_TOKEN, HOST, PORT, STORAGE_DIR, TELEGRAM_API_BASE
-from plugins import load_plugins
-from storage import delete_file, initialize_storage, list_expired_files
-from web import web
+from bot.config import BOT_TOKEN, HOST, PORT, STORAGE_DIR, TELEGRAM_API_BASE
+from bot.plugins import load_plugins
+from bot.storage import delete_file, initialize_storage, list_expired_files
+from bot.web import web
 
 logging.basicConfig(
     level=logging.INFO,

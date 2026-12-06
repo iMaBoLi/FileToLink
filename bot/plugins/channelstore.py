@@ -4,9 +4,9 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, FSInputFile, Message
 
-from config import SUPPORT_CHANNEL_ID, STORAGE_DIR
-from i18n import t
-from storage import get_channel_file, get_owned_file, save_channel_file
+from bot.config import SUPPORT_CHANNEL_ID, STORAGE_DIR
+from bot.i18n import t
+from bot.storage import get_channel_file, get_owned_file, save_channel_file
 
 PLUGIN_NAME = "Support channel archive"
 router = Router(name="channelstore")
@@ -17,7 +17,7 @@ async def save_direct_to_channel(callback: CallbackQuery):
     if not SUPPORT_CHANNEL_ID:
         await callback.answer(t(callback.from_user.id, "channel_missing"), show_alert=True)
         return
-    from plugins.uploads import _pending
+    from bot.plugins.uploads import _pending
     pending_id = callback.data.rsplit(":", 1)[1]
     pending = _pending.pop((callback.from_user.id, pending_id), None)
     if not pending:

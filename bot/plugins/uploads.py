@@ -11,9 +11,9 @@ from aiogram.dispatcher.event.bases import SkipHandler
 from aiogram.enums import ChatAction
 from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
-from i18n import t
-from storage import add_file, count_user_files, get_setting
+from bot.config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
+from bot.i18n import t
+from bot.storage import add_file, count_user_files, get_setting
 
 PLUGIN_NAME = "Upload handler"
 log = logging.getLogger("filetolink.uploads")

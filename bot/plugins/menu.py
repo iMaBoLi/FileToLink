@@ -2,10 +2,10 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from urllib.parse import quote
 
-from config import ADMIN_ID
-from i18n import t
-from storage import create_subscription_request, list_user_files, user_stats
-from i18n import language_code
+from bot.config import ADMIN_ID
+from bot.i18n import t
+from bot.storage import create_subscription_request, list_user_files, user_stats
+from bot.i18n import language_code
 
 PLUGIN_NAME = "Interactive menu"
 router = Router(name="menu")
@@ -33,7 +33,7 @@ async def files_hint(callback: CallbackQuery):
         await callback.message.answer(t(uid, "no_files"))
         await callback.answer()
         return
-    from config import get_base_url
+    from bot.config import get_base_url
     base = get_base_url()
     buttons = []
     lines = [t(uid, "recent_files"), ""]
@@ -85,7 +85,7 @@ async def tools_hint(callback: CallbackQuery):
 
 @router.callback_query(F.data == "tools:compress_help")
 async def compress_help(callback: CallbackQuery):
-    en = __import__('storage').get_user_language(callback.from_user.id) == "en"
+    en = __import__('bot.storage', fromlist=['']).get_user_language(callback.from_user.id) == "en"
     await callback.message.answer(t(callback.from_user.id, "compress_help"))
     await callback.answer()
 
@@ -98,7 +98,7 @@ async def channel_help(callback: CallbackQuery):
 
 @router.callback_query(F.data == "menu:home")
 async def home(callback: CallbackQuery):
-    from plugins.core import main_menu
+    from bot.plugins.core import main_menu
     await callback.message.answer(t(callback.from_user.id, "main_menu"), reply_markup=main_menu(callback.from_user.id))
     await callback.answer()
 

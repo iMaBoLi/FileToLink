@@ -4,7 +4,7 @@ from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
 
-from i18n import t
+from bot.i18n import t
 
 PLUGIN_NAME = "Utilities"
 router = Router(name="utility")

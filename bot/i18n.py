@@ -3,7 +3,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from storage import get_user_language
+from bot.storage import get_user_language
 
 _LOCALE_DIR = Path(__file__).resolve().parent / "locales"
 _LANGUAGE_FILES = {"fa": "farsi.json", "en": "english.json"}

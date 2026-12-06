@@ -2,9 +2,9 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from config import ADMIN_ID, MAX_FILE_SIZE_MB, SUPPORT_CHANNEL_ID
-from i18n import t
-from storage import (
+from bot.config import ADMIN_ID, MAX_FILE_SIZE_MB, SUPPORT_CHANNEL_ID
+from bot.i18n import t
+from bot.storage import (
     delete_file, get_admin_stats, get_setting, get_subscription_request,
     set_setting, update_subscription_request,
 )

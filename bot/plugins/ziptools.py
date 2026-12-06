@@ -7,9 +7,9 @@ from pathlib import Path
 from aiogram import F, Router
 from aiogram.types import CallbackQuery, FSInputFile
 
-from config import MAX_FILE_SIZE_MB, STORAGE_DIR, get_base_url
-from storage import add_file, get_owned_file, get_setting
-from i18n import t
+from bot.config import MAX_FILE_SIZE_MB, STORAGE_DIR, get_base_url
+from bot.storage import add_file, get_owned_file, get_setting
+from bot.i18n import t
 
 PLUGIN_NAME = "ZIP archive tools"
 router = Router(name="ziptools")
