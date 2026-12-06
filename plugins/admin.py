@@ -2,11 +2,11 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from config import ADMIN_ID, MAX_FILE_SIZE_MB
+from config import ADMIN_ID, MAX_FILE_SIZE_MB, SUPPORT_CHANNEL_ID
 from i18n import t
 from storage import (
     delete_file, get_admin_stats, get_setting, get_subscription_request,
-    set_setting, update_subscription_request, get_user_language,
+    set_setting, update_subscription_request,
 )
 
 PLUGIN_NAME = "Admin panel"
@@ -18,7 +18,6 @@ def is_admin(user_id):
 
 
 def panel_keyboard(user_id):
-    en = get_user_language(user_id) == "en"
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=t(user_id, "admin_stats"), callback_data="admin:stats"),
          InlineKeyboardButton(text=t(user_id, "admin_files"), callback_data="admin:files")],
@@ -57,12 +56,7 @@ async def admin_stats(callback: CallbackQuery):
         return
     data = get_admin_stats()
     ttl = int(get_setting("file_ttl_seconds", "3600"))
-    await callback.message.answer(
-        "📊 گزارش کلی ربات\n\n"
-        f"👥 کاربران دارای فایل: {data['users']}\n📁 تعداد فایل‌ها: {data['files']}\n"
-        f"💾 حجم ذخیره‌شده: {data['bytes'] / (1024 ** 3):.2f} GB\n"
-        f"⬇️ دانلودها: {data['downloads']}\n⏱ زمان نگهداری: {ttl // 60} دقیقه"
-    )
+    await callback.message.answer(t(callback.from_user.id, "admin_stats_text", users=data["users"], files=data["files"], bytes=f"{data['bytes'] / (1024 ** 3):.2f}", downloads=data["downloads"], minutes=ttl // 60))
     await callback.answer()
 
 
@@ -72,11 +66,13 @@ async def size_menu(callback: CallbackQuery):
         await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     current = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
+    labels = t(callback.from_user.id, "size_choices").split("|")
+    values = [200, 500, 1024, 2000]
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="۲۰۰ MB", callback_data="admin:setsize:200"),
-         InlineKeyboardButton(text="۵۰۰ MB", callback_data="admin:setsize:500")],
-        [InlineKeyboardButton(text="۱ GB", callback_data="admin:setsize:1024"),
-         InlineKeyboardButton(text="۲۰۰۰ MB", callback_data="admin:setsize:2000")]
+        [InlineKeyboardButton(text=labels[0], callback_data=f"admin:setsize:{values[0]}"),
+         InlineKeyboardButton(text=labels[1], callback_data=f"admin:setsize:{values[1]}")],
+        [InlineKeyboardButton(text=labels[2], callback_data=f"admin:setsize:{values[2]}"),
+         InlineKeyboardButton(text=labels[3], callback_data=f"admin:setsize:{values[3]}")]
     ])
     await callback.message.answer(t(callback.from_user.id, "size_current", size=current), reply_markup=keyboard)
     await callback.answer()
@@ -102,7 +98,7 @@ async def set_custom_size(message: Message):
         await message.answer(t(message.from_user.id, "size_usage"))
         return
     set_setting("max_file_size_mb", parts[1])
-    await message.answer(f"✅ سقف حجم روی {parts[1]} MB تنظیم شد.")
+    await message.answer(t(message.from_user.id, "size_set", size=parts[1]))
 
 
 @router.callback_query(F.data == "admin:ttl")
@@ -111,12 +107,14 @@ async def ttl_menu(callback: CallbackQuery):
         await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     current = int(get_setting("file_ttl_seconds", "3600"))
+    labels = t(callback.from_user.id, "ttl_choices").split("|")
+    values = [900, 3600, 21600, 86400, 604800]
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="۱۵ دقیقه", callback_data="admin:setttl:900"),
-         InlineKeyboardButton(text="۱ ساعت", callback_data="admin:setttl:3600")],
-        [InlineKeyboardButton(text="۶ ساعت", callback_data="admin:setttl:21600"),
-         InlineKeyboardButton(text="۲۴ ساعت", callback_data="admin:setttl:86400")],
-        [InlineKeyboardButton(text="۷ روز", callback_data="admin:setttl:604800")]
+        [InlineKeyboardButton(text=labels[0], callback_data=f"admin:setttl:{values[0]}"),
+         InlineKeyboardButton(text=labels[1], callback_data=f"admin:setttl:{values[1]}")],
+        [InlineKeyboardButton(text=labels[2], callback_data=f"admin:setttl:{values[2]}"),
+         InlineKeyboardButton(text=labels[3], callback_data=f"admin:setttl:{values[3]}")],
+        [InlineKeyboardButton(text=labels[4], callback_data=f"admin:setttl:{values[4]}")]
     ])
     await callback.message.answer(t(callback.from_user.id, "ttl_current", minutes=current // 60), reply_markup=keyboard)
     await callback.answer()
@@ -151,13 +149,15 @@ async def user_limit_menu(callback: CallbackQuery):
         await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
     current = get_setting("max_files_per_user", "0")
+    labels = t(callback.from_user.id, "userlimit_choices").split("|")
+    values = [0, 5, 10, 25, 50, 100]
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="نامحدود", callback_data="admin:setuserlimit:0"),
-         InlineKeyboardButton(text="۵ فایل", callback_data="admin:setuserlimit:5")],
-        [InlineKeyboardButton(text="۱۰ فایل", callback_data="admin:setuserlimit:10"),
-         InlineKeyboardButton(text="۲۵ فایل", callback_data="admin:setuserlimit:25")],
-        [InlineKeyboardButton(text="۵۰ فایل", callback_data="admin:setuserlimit:50"),
-         InlineKeyboardButton(text="۱۰۰ فایل", callback_data="admin:setuserlimit:100")]
+        [InlineKeyboardButton(text=labels[0], callback_data=f"admin:setuserlimit:{values[0]}"),
+         InlineKeyboardButton(text=labels[1], callback_data=f"admin:setuserlimit:{values[1]}")],
+        [InlineKeyboardButton(text=labels[2], callback_data=f"admin:setuserlimit:{values[2]}"),
+         InlineKeyboardButton(text=labels[3], callback_data=f"admin:setuserlimit:{values[3]}")],
+        [InlineKeyboardButton(text=labels[4], callback_data=f"admin:setuserlimit:{values[4]}"),
+         InlineKeyboardButton(text=labels[5], callback_data=f"admin:setuserlimit:{values[5]}")]
     ])
     await callback.message.answer(t(callback.from_user.id, "userlimit_current", limit=current), reply_markup=keyboard)
     await callback.answer()
@@ -170,7 +170,7 @@ async def set_user_limit(callback: CallbackQuery):
         return
     value = int(callback.data.rsplit(":", 1)[1])
     set_setting("max_files_per_user", str(value))
-    await callback.message.answer(t(callback.from_user.id, "userlimit_set", limit=value or ("Unlimited" if get_user_language(callback.from_user.id) == "en" else "نامحدود")))
+    await callback.message.answer(t(callback.from_user.id, "userlimit_set", limit=t(callback.from_user.id, "unlimited") if value == 0 else value))
     await callback.answer()
 
 
@@ -220,12 +220,8 @@ async def channel_info(callback: CallbackQuery):
     if not admin_only(callback):
         await callback.answer(t(callback.from_user.id, "admin_denied"), show_alert=True)
         return
-    from config import SUPPORT_CHANNEL_ID
-    await callback.message.answer(
-        "📣 آرشیو کانال پشتیبانی\n\n"
-        f"شناسه فعلی: {SUPPORT_CHANNEL_ID or 'تنظیم نشده'}\n"
-        "برای فعال‌سازی، متغیر SUPPORT_CHANNEL_ID را در Railway تنظیم کن و ربات را در کانال ادمین کن."
-    )
+    channel = SUPPORT_CHANNEL_ID or t(callback.from_user.id, "not_set")
+    await callback.message.answer(t(callback.from_user.id, "channel_info", channel=channel))
     await callback.answer()
 
 
@@ -261,13 +257,7 @@ async def settings_info(callback: CallbackQuery):
     formats = get_setting("allowed_extensions", "*")
     ttl = int(get_setting("file_ttl_seconds", "3600"))
     limit = get_setting("max_files_per_user", "0")
-    await callback.message.answer(
-        "⚙️ تنظیمات فعلی\n\n"
-        f"حداکثر حجم: {size} MB\nفرمت‌ها: {formats}\n"
-        f"زمان نگهداری: {ttl // 60} دقیقه\n"
-        f"سقف فایل هر کاربر: {limit}\n"
-        "پاک‌سازی خودکار: فعال (هر ۶۰ ثانیه بررسی می‌شود)"
-    )
+    await callback.message.answer(t(callback.from_user.id, "settings_text", size=size, formats=formats, minutes=ttl // 60, limit=limit))
     await callback.answer()
 
 
@@ -283,5 +273,5 @@ async def handle_request(callback: CallbackQuery):
         return
     update_subscription_request(int(request_id), status)
     await callback.message.edit_reply_markup(reply_markup=None)
-    await callback.message.answer(t(callback.from_user.id, "request_status", id=request_id, status=status))
+    await callback.message.answer(t(callback.from_user.id, "request_status", id=request_id, status=t(callback.from_user.id, status)))
     await callback.answer(t(callback.from_user.id, "saved"))
