@@ -72,7 +72,7 @@
   "main_menu": "🏠 Main menu",
   "compress_help": "📦 Send a file, then tap Compress under its upload message.",
   "subscription_admin": "🛎 New subscription request\n\n🔖 Request: #{id}\n👤 Name: {name}\n🔗 Username: {username}\n🆔 Telegram ID: {user_id}",
-  "reviewed": "✅ Reviewed",
+  "reviewed": "Reviewed",
   "reject": "❌ Reject",
   "language_fa": "🇮🇷 فارسی",
   "language_en": "🇬🇧 English",
@@ -161,5 +161,11 @@
   "rename_success": "File name changed. The previous link remains valid.",
   "plugins_active": "Active plugins:\n{names}",
   "ping": "🏓 Bot is online!\nResponse time: {ms} ms",
-  "ids": "User ID: {user_id}\nChat ID: {chat_id}"
+  "ids": "User ID: {user_id}\nChat ID: {chat_id}",
+  "unlimited": "Unlimited",
+  "not_set": "Not set",
+  "pending": "Pending",
+  "rejected": "Rejected",
+  "unknown": "Unknown",
+  "progress_total": " of {total}"
 }
