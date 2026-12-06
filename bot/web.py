@@ -105,7 +105,11 @@ async def miniapp_upload(
         account_check = account_can_upload(owner_id, size)
         if not account_check["ok"]:
             raise HTTPException(status_code=413, detail="Your plan storage or per-file size limit was exceeded.")
-        digest = hashlib.sha256(destination.read_bytes()).hexdigest()
+        digest_state = hashlib.sha256()
+        with destination.open("rb") as saved:
+            for block in iter(lambda: saved.read(1024 * 1024), b""):
+                digest_state.update(block)
+        digest = digest_state.hexdigest()
         duplicate_token = find_file_by_sha256(digest)
         if duplicate_token and (STORAGE_DIR / duplicate_token).is_file():
             destination.unlink(missing_ok=True)
