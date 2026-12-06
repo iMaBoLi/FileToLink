@@ -19,7 +19,4 @@ async def ping(message: Message):
 
 @router.message(Command("id"))
 async def show_ids(message: Message):
-    await message.answer(
-        f"شناسه کاربر: {message.from_user.id}\n"
-        f"شناسه گفتگو: {message.chat.id}"
-    )
+    await message.answer(t(message.from_user.id, "ids", user_id=message.from_user.id, chat_id=message.chat.id))
