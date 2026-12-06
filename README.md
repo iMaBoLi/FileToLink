@@ -114,6 +114,7 @@ async def hello(message: Message):
 | MAX_FILE_SIZE_MB | سقف حجم هر فایل؛ پیش‌فرض 200 |
 | MAX_FILES_PER_USER | سقف تعداد فایل هر کاربر؛ پیش‌فرض 0 یعنی نامحدود |
 | SUPPORT_CHANNEL_ID | شناسه کانال آرشیو؛ ربات باید در کانال ادمین باشد |
+| TELEGRAM_API_BASE | آدرس Local Bot API؛ برای دریافت فایل‌های بالای ۲۰ مگابایت، به‌صورت خصوصی به سرویس جداگانه متصل می‌شود |
 | PLUGINS_DISABLED | نام پلاگین‌های غیرفعال، جداشده با کاما |
 
 ## نکات امنیتی و محدودیت‌ها
@@ -141,21 +142,24 @@ async def hello(message: Message):
 - The admin panel can change the configured per-file size to 200 MB, 500 MB, or 1 GB. Actual Telegram download limits still depend on whether a Local Bot API Server is configured.
 
 
-## Enable Telegram Local Bot API on Railway (files above 20 MB)
+## اتصال به Telegram Local Bot API (فایل‌های بالای ۲۰ مگابایت)
 
-The repository includes a separate Local Bot API service Dockerfile at `telegram-api/Dockerfile`. Deploy it as a second Railway service in the same project and environment:
+سرور Local Bot API از ریپوی مستقل [iMaBoLi/ta-FileToLink](https://github.com/iMaBoLi/ta-FileToLink) ساخته و اجرا می‌شود؛ دیگر داخل این ریپو نگهداری نمی‌شود.
 
-1. In Railway, add a new service from the same GitHub repository.
-2. In that service's Settings, set the Dockerfile path to `/telegram-api/Dockerfile` (or `telegram-api/Dockerfile` if the UI expects a repository-relative path).
-3. Add variables `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` using the values from `my.telegram.org`. Do not put these secrets in GitHub.
-4. Attach a Railway Volume to this API service at `/var/lib/telegram-bot-api`.
-5. Do not generate a public domain. The service is only needed over Railway private networking.
-6. Name the service `telegram-api` (or use its actual private domain in the next step), deploy it, and wait until its logs show the server is listening on port 8081.
-7. In the FileToLink service, set `TELEGRAM_API_BASE=http://telegram-api.railway.internal:8081` (replace the hostname if the API service has a different private domain), then deploy FileToLink.
+1. ریپوی مستقل را به‌عنوان یک سرویس جداگانه در همان Railway Project و Environment اضافه کن.
+2. نام سرویس را `telegram-api` بگذار.
+3. متغیرهای `TELEGRAM_API_ID` و `TELEGRAM_API_HASH` را از [my.telegram.org](https://my.telegram.org) فقط در Variables سرویس API قرار بده.
+4. برای سرویس API یک Volume با Mount Path دقیق `/var/lib/telegram-bot-api` بساز.
+5. دامنه عمومی نساز؛ ارتباط باید از طریق Private Networking باشد.
+6. در سرویس FileToLink متغیر زیر را اضافه کن:
 
-On the first FileToLink startup with `TELEGRAM_API_BASE` configured, the app calls Telegram's cloud `logOut` method once before connecting to the local API. A marker is stored in the existing FileToLink storage volume to prevent repeating this migration on later restarts. Keep the FileToLink storage volume attached. Do not run another instance of this bot against the cloud Bot API after migration.
+```env
+TELEGRAM_API_BASE=http://telegram-api.railway.internal:8081
+```
 
-Telegram Local Bot API in `--local` mode removes the cloud download size limit and supports uploads up to 2000 MB. The FileToLink app's own configured limit still applies. The Local Bot API server is built from the official `tdlib/telegram-bot-api` source.
+اگر نام سرویس را تغییر داده‌ای، hostname خصوصی متناظر را جایگزین کن. راهنمای کامل استقرار و نکات مهاجرت در README ریپوی مستقل قرار دارد.
+
+**نکته مهم:** در اولین اجرا پس از تنظیم `TELEGRAM_API_BASE`، ربات یک‌بار از Bot API ابری خارج می‌شود و به Local Bot API مهاجرت می‌کند. Volume سرویس FileToLink را در مسیر `/app/storage` نگه دار تا نشانگر مهاجرت باقی بماند. پس از مهاجرت، همان ربات را هم‌زمان از Bot API ابری اجرا نکن.
 
 ## قابلیت‌های نسخه جدید
 
