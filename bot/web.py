@@ -15,7 +15,6 @@ from fastapi.responses import FileResponse, HTMLResponse
 from bot.config import BOT_TOKEN, MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, STORAGE_DIR, get_base_url
 from bot.storage import add_file, count_user_files, get_file, get_setting, increment_download, find_file_by_sha256, set_file_sha256, try_increment_download, set_file_metadata
 from bot.metadata import extract_metadata
-from bot.security import scan_file
 from bot.advanced import (account_can_upload, can_download, ensure_account, is_blocked,
     log_activity, rate_limit, set_file_options, verify_file_password, reward_referral_on_first_upload)
 from datetime import datetime, timedelta, timezone
@@ -105,9 +104,6 @@ async def miniapp_upload(
                 output.write(chunk)
         if not size:
             raise HTTPException(status_code=400, detail="The selected file is empty.")
-        scan_result = await asyncio.to_thread(scan_file, destination)
-        if scan_result["status"] not in {"clean", "disabled"}:
-            raise HTTPException(status_code=422, detail="File failed malware scanning or scanner is unavailable.")
         account_check = account_can_upload(owner_id, size)
         if not account_check["ok"]:
             raise HTTPException(status_code=413, detail="Your plan storage or per-file size limit was exceeded.")
