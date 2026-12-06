@@ -14,7 +14,7 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
 from bot.config import BOT_TOKEN, MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, STORAGE_DIR, get_base_url
-from bot.storage import add_file, count_user_files, get_file, get_setting, increment_download, find_file_by_sha256, set_file_sha256, try_increment_download, set_file_metadata, file_path, upsert_user_profile, list_user_files, get_user_dashboard_stats, delete_file, rename_file
+from bot.storage import add_file, count_user_files, get_file, get_setting, increment_download, find_file_by_sha256, set_file_sha256, try_increment_download, set_file_metadata, file_path, upsert_user_profile, list_user_files, get_user_dashboard_stats, delete_file, rename_file, is_extension_allowed
 from bot.metadata import extract_metadata
 from bot.advanced import (account_can_upload, can_download, ensure_account, is_blocked,
     log_activity, rate_limit, set_file_options, verify_file_password, reward_referral_on_first_upload, validate_file_password, update_file_settings)
@@ -102,8 +102,7 @@ async def miniapp_upload(
     filename = Path(file.filename or "upload.bin").name
     filename = re.sub(r"[\\/\x00-\x1f]", "_", filename).strip(" .")[:180] or "upload.bin"
     extension = Path(filename).suffix.lower()
-    allowed = get_setting("allowed_extensions", "*")
-    if allowed != "*" and extension not in {item for item in allowed.split(",") if item}:
+    if not is_extension_allowed(filename):
         raise HTTPException(status_code=415, detail="This file format is not allowed.")
     token = secrets.token_urlsafe(18)
     destination = file_path(token, filename, create=True)
