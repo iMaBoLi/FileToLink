@@ -2,6 +2,7 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 
 from config import ADMIN_ID
+from i18n import t
 from storage import create_subscription_request, list_user_files, user_stats
 
 PLUGIN_NAME = "Interactive menu"
@@ -18,84 +19,85 @@ def format_size(size: int) -> str:
 
 @router.callback_query(F.data == "menu:upload")
 async def upload_hint(callback: CallbackQuery):
-    await callback.message.answer("📎 همین‌جا فایل، عکس، ویدئو یا صوتت رو ارسال کن.")
+    await callback.message.answer(t(callback.from_user.id, "send_file"))
     await callback.answer()
 
 
 @router.callback_query(F.data == "menu:files")
 async def files_hint(callback: CallbackQuery):
-    rows = list_user_files(callback.from_user.id, 10)
+    uid = callback.from_user.id
+    rows = list_user_files(uid, 10)
     if not rows:
-        await callback.message.answer("📁 هنوز فایلی آپلود نکردی.")
+        await callback.message.answer(t(uid, "no_files"))
         await callback.answer()
         return
+    from config import get_base_url
+    base = get_base_url()
     buttons = []
+    lines = [t(uid, "recent_files"), ""]
     for item in rows:
-        buttons.append([InlineKeyboardButton(
-            text=f"➕ {item['filename'][:32]} · {format_size(item['size'])}",
-            callback_data=f"zip:add:{item['token']}"
-        ), InlineKeyboardButton(text="🗑 حذف", callback_data=f"file:delete:{item['token']}")])
-    buttons.append([InlineKeyboardButton(text="🗜 ساخت ZIP از انتخاب‌ها", callback_data="zip:make"),
-                    InlineKeyboardButton(text="🧹 پاک‌کردن انتخاب‌ها", callback_data="zip:clear")])
-    await callback.message.answer(
-        "📁 فایل‌های اخیرت\nبرای افزودن فایل به آرشیو ZIP روی آن بزن؛ می‌تونی چند فایل انتخاب کنی.",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons)
-    )
+        url = f"{base}/d/{item['token']}/{item['filename']}" if base else ""
+        lines.append(f"• {item['filename']} · {format_size(item['size'])}")
+        if url:
+            lines.append(url)
+            buttons.append([InlineKeyboardButton(text=t(uid, "download_label") + f" · {item['filename'][:20]}", url=url)])
+        buttons.append([InlineKeyboardButton(text=f"{t(uid, 'zip_add')} · {item['filename'][:22]}", callback_data=f"zip:add:{item['token']}"),
+                        InlineKeyboardButton(text=t(uid, "delete"), callback_data=f"file:delete:{item['token']}")])
+    buttons.append([InlineKeyboardButton(text=t(uid, "zip"), callback_data="zip:make"),
+                    InlineKeyboardButton(text=t(uid, "clear"), callback_data="zip:clear")])
+    await callback.message.answer("\n".join(lines) + "\n\n" + t(uid, "files_hint"), reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons), disable_web_page_preview=True)
     await callback.answer()
 
 
 @router.callback_query(F.data == "menu:stats")
 async def stats_hint(callback: CallbackQuery):
-    data = user_stats(callback.from_user.id)
+    uid = callback.from_user.id
+    data = user_stats(uid)
     await callback.message.answer(
-        "📊 آمار حساب تو\n\n"
-        f"📁 تعداد فایل‌ها: {data['count']}\n"
-        f"💾 حجم کل: {format_size(data['bytes']) if data['bytes'] else '0 KB'}\n"
-        f"⬇️ تعداد دانلودها: {data['downloads']}"
+        f"{t(uid, 'stats_title')}\n\n"
+        f"{t(uid, 'count', count=data['count'])}\n"
+        f"{t(uid, 'total', size=format_size(data['bytes']) if data['bytes'] else '0 KB')}\n"
+        f"{t(uid, 'downloads', count=data['downloads'])}"
     )
     await callback.answer()
 
 
 @router.callback_query(F.data == "menu:help")
 async def help_hint(callback: CallbackQuery):
-    await callback.message.answer(
-        "📘 راهنما\n\nفایل را ارسال کن تا لینک مستقیم بگیری.\n"
-        "از «فایل‌های من» چند فایل را انتخاب کن و ZIP بساز.\n"
-        "دکمه‌های هر فایل هم ابزارهای مرتبط را اجرا می‌کنند."
-    )
+    uid = callback.from_user.id
+    await callback.message.answer(f"{t(uid, 'help_title')}\n\n{t(uid, 'help_body')}")
     await callback.answer()
 
 
 @router.callback_query(F.data == "menu:tools")
 async def tools_hint(callback: CallbackQuery):
+    uid = callback.from_user.id
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🗜 ساخت ZIP از فایل‌ها", callback_data="menu:files")],
-        [InlineKeyboardButton(text="📦 فشرده‌سازی فایل", callback_data="tools:compress_help")],
-        [InlineKeyboardButton(text="🏠 منوی اصلی", callback_data="menu:home")]
+        [InlineKeyboardButton(text=t(uid, "zip"), callback_data="menu:files")],
+        [InlineKeyboardButton(text=t(uid, "compress"), callback_data="tools:compress_help")],
+        [InlineKeyboardButton(text="🏠 Main menu" if uid and __import__('storage').get_user_language(uid) == 'en' else "🏠 منوی اصلی", callback_data="menu:home")]
     ])
-    await callback.message.answer("🧰 ابزارها\n\nبرای ZIP چند فایل را از بخش فایل‌های من انتخاب کن. برای فشرده‌سازی اختصاصی، دکمه زیر فایل آپلودشده را بزن.", reply_markup=keyboard)
+    await callback.message.answer(t(uid, "tools_body"), reply_markup=keyboard)
     await callback.answer()
 
 
 @router.callback_query(F.data == "tools:compress_help")
 async def compress_help(callback: CallbackQuery):
-    await callback.message.answer("📦 ابتدا فایل را ارسال کن؛ سپس دکمه «فشرده‌سازی فایل» زیر لینک آن را بزن.")
+    en = __import__('storage').get_user_language(callback.from_user.id) == "en"
+    await callback.message.answer("📦 Send a file, then tap Compress under its upload message." if en else "📦 ابتدا فایل را ارسال کن؛ سپس دکمه «فشرده‌سازی فایل» زیر لینک آن را بزن.")
     await callback.answer()
 
 
 @router.callback_query(F.data == "menu:channel")
 async def channel_help(callback: CallbackQuery):
-    await callback.message.answer("📣 آرشیو کانال پشتیبانی مستقل از لینک‌سازی است. زیر فایل آپلودشده «ذخیره در کانال پشتیبانی» را بزن؛ سپس با /getfile شناسه فایل را هر زمان خواستی دریافت کن.")
+    await callback.message.answer(t(callback.from_user.id, "channel_help"))
     await callback.answer()
 
-@router.callback_query(F.data == "menu:short")
-async def short_help(callback: CallbackQuery):
-    await callback.message.answer("🔗 لینک کوتاه رایگان است. بعد از آپلود فایل، دکمه «لینک کوتاه رایگان» را بزن. لینک کوتاه تا زمان انقضای فایل فعال می‌ماند.")
-    await callback.answer()
+
 @router.callback_query(F.data == "menu:home")
 async def home(callback: CallbackQuery):
     from plugins.core import main_menu
-    await callback.message.answer("🏠 منوی اصلی", reply_markup=main_menu())
+    await callback.message.answer("🏠 Main menu" if __import__('storage').get_user_language(callback.from_user.id) == "en" else "🏠 منوی اصلی", reply_markup=main_menu(callback.from_user.id))
     await callback.answer()
 
 
@@ -103,21 +105,18 @@ async def home(callback: CallbackQuery):
 async def subscribe(callback: CallbackQuery):
     user = callback.from_user
     request_id = create_subscription_request(user.id, user.username or "", user.full_name or "")
-    username = f"@{user.username}" if user.username else "ندارد"
+    en = __import__('storage').get_user_language(user.id) == "en"
+    username = f"@{user.username}" if user.username else ("None" if en else "ندارد")
     admin_text = (
-        "🛎 درخواست خرید اشتراک جدید\n\n"
-        f"🔖 درخواست: #{request_id}\n"
-        f"👤 نام: {user.full_name}\n"
-        f"🔗 نام کاربری: {username}\n"
-        f"🆔 شناسه تلگرام: {user.id}"
-    )
+        "🛎 New subscription request\n\n" if en else "🛎 درخواست خرید اشتراک جدید\n\n"
+    ) + f"🔖 Request: #{request_id}\n👤 Name: {user.full_name}\n🔗 Username: {username}\n🆔 Telegram ID: {user.id}"
     admin_keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="✅ بررسی شد", callback_data=f"admin:req:{request_id}:reviewed"),
-        InlineKeyboardButton(text="❌ رد درخواست", callback_data=f"admin:req:{request_id}:rejected")
+        InlineKeyboardButton(text="✅ Reviewed", callback_data=f"admin:req:{request_id}:reviewed"),
+        InlineKeyboardButton(text="❌ Reject", callback_data=f"admin:req:{request_id}:rejected")
     ]])
     try:
         await callback.bot.send_message(ADMIN_ID, admin_text, reply_markup=admin_keyboard)
-        await callback.message.answer("✅ درخواستت برای ادمین ارسال شد. برای هماهنگی خرید اشتراک باهات تماس گرفته می‌شه.")
+        await callback.message.answer(t(user.id, "subscribe_sent"))
     except Exception:
-        await callback.message.answer("⚠️ ارسال درخواست ممکن نشد. کمی بعد دوباره امتحان کن.")
+        await callback.message.answer(t(user.id, "subscribe_fail"))
     await callback.answer()
