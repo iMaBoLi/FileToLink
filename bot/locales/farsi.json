@@ -227,5 +227,15 @@
   "activity_usage": "استفاده: /activity یا /activity USER_ID",
   "activity_empty": "فعالیتی برای نمایش وجود ندارد.",
   "activity_title": "آخرین فعالیت‌های ثبت‌شده:",
-  "activity_item": "#{id} | کاربر: {user_id} | {action} | {created}\n{details}"
+  "activity_item": "#{id} | کاربر: {user_id} | {action} | {created}\n{details}",
+  "file_token": "توکن فایل: {token}",
+  "formats_all": "فعال‌سازی همه فرمت‌ها",
+  "formats_all_saved": "همه فرمت‌ها فعال شدند.",
+  "admin_users_title": "👥 کاربران ثبت‌شده",
+  "admin_users_empty": "کاربری پیدا نشد.",
+  "admin_user_item": "{name} | {username}\nID: {user_id} | پلن: {plan}\nفایل: {files} | حجم: {size} | دانلود: {downloads}",
+  "admin_user_usage": "استفاده: /user USER_ID",
+  "admin_user_missing": "اطلاعاتی برای این کاربر پیدا نشد.",
+  "admin_user_detail": "👤 جزئیات کاربر\n\nنام: {name}\nنام کاربری: {username}\nشناسه: {user_id}\nپلن: {plan}\nزبان: {language}\nتلگرام پریمیوم: {premium}\n\nفایل‌ها: {files}\nحجم مصرفی: {size}\nدانلودها: {downloads}\nسهمیه کل: {storage}\nسقف هر فایل: {file_limit}\nسقف تعداد فایل: {count_limit}\nتاریخ ثبت: {created}\nآخرین فعالیت: {last_seen}",
+  "password_policy": "رمز باید حداقل ۱۰ و حداکثر ۱۲۸ نویسه داشته باشد و شامل حداقل یک حرف و یک عدد باشد."
 }
