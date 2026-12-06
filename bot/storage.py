@@ -72,6 +72,12 @@ def initialize_storage():
         db.execute("""CREATE TABLE IF NOT EXISTS user_preferences (
             user_id BIGINT PRIMARY KEY, language TEXT NOT NULL DEFAULT 'fa'
         )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS user_profiles (
+            user_id BIGINT PRIMARY KEY, username TEXT NOT NULL DEFAULT '',
+            first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '',
+            language_code TEXT NOT NULL DEFAULT '', is_premium INTEGER NOT NULL DEFAULT 0,
+            last_seen TEXT NOT NULL
+        )""")
         request_id_type = "BIGSERIAL PRIMARY KEY" if _IS_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
         db.execute(f"""CREATE TABLE IF NOT EXISTS subscription_requests (
             id {request_id_type}, user_id BIGINT NOT NULL, username TEXT NOT NULL DEFAULT '',
@@ -93,6 +99,45 @@ def initialize_storage():
         )""")
         from bot.advanced import initialize_advanced_storage
         initialize_advanced_storage(db, _IS_POSTGRES)
+
+    with _connect() as db:
+        legacy = db.execute("SELECT token, filename FROM files").fetchall()
+    for row in legacy:
+        old_path = STORAGE_DIR / row["token"]
+        new_path = file_path(row["token"], row["filename"], create=True)
+        if old_path.is_file() and old_path != new_path and not new_path.exists():
+            old_path.replace(new_path)
+
+
+def file_category(filename):
+    extension = Path(filename or "").suffix.lower().lstrip(".") or "no_extension"
+    groups = {
+        "images": {"jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "heic", "avif", "svg"},
+        "videos": {"mp4", "mkv", "mov", "avi", "webm", "m4v", "3gp", "mpeg"},
+        "audio": {"mp3", "wav", "ogg", "opus", "m4a", "aac", "flac", "wma"},
+        "documents": {"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ppt", "pptx", "csv"},
+        "archives": {"zip", "rar", "7z", "tar", "gz", "bz2", "xz"},
+        "applications": {"apk", "exe", "msi", "deb", "rpm", "appimage"},
+        "fonts": {"ttf", "otf", "woff", "woff2"},
+    }
+    for category, extensions in groups.items():
+        if extension in extensions:
+            return category, extension
+    return "other", extension
+
+
+def file_path(token, filename=None, create=False):
+    if filename is None:
+        record = get_file(token)
+        filename = record["filename"] if record else ""
+    category, extension = file_category(filename)
+    target = STORAGE_DIR / "files" / category / extension / token
+    legacy = STORAGE_DIR / token
+    if legacy.is_file() and not target.exists():
+        return legacy
+    if create:
+        target.parent.mkdir(parents=True, exist_ok=True)
+    return target
 
 
 def add_file(token, owner_id, filename, size, mime_type):
@@ -172,6 +217,7 @@ def delete_file(token, owner_id=None):
             if not row:
                 return False
             db.execute("DELETE FROM files WHERE token = ? AND owner_id = ?", (token, owner_id))
+    file_path(token).unlink(missing_ok=True)
     (STORAGE_DIR / token).unlink(missing_ok=True)
     return True
 
@@ -223,6 +269,75 @@ def get_admin_stats():
     with _connect() as db:
         row = db.execute("SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS bytes, COALESCE(SUM(downloads), 0) AS downloads, COUNT(DISTINCT owner_id) AS users FROM files").fetchone()
         return dict(row)
+
+def upsert_user_profile(user_id, username="", first_name="", last_name="", language_code="", is_premium=False):
+    with _connect() as db:
+        db.execute("""INSERT INTO user_profiles(user_id,username,first_name,last_name,language_code,is_premium,last_seen)
+            VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET
+            username=excluded.username, first_name=excluded.first_name, last_name=excluded.last_name,
+            language_code=excluded.language_code, is_premium=excluded.is_premium, last_seen=excluded.last_seen""",
+            (int(user_id), username or "", first_name or "", last_name or "", language_code or "",
+             1 if is_premium else 0, datetime.now(timezone.utc).isoformat()))
+
+
+def get_user_dashboard_stats(user_id):
+    with _connect() as db:
+        files = db.execute("SELECT COUNT(*) AS count, COALESCE(SUM(size),0) AS bytes, COALESCE(SUM(downloads),0) AS downloads FROM files WHERE owner_id=?", (int(user_id),)).fetchone()
+        profile = db.execute("SELECT * FROM user_profiles WHERE user_id=?", (int(user_id),)).fetchone()
+        account = db.execute("SELECT * FROM user_accounts WHERE user_id=?", (int(user_id),)).fetchone()
+        grouped = db.execute("SELECT filename,size,downloads FROM files WHERE owner_id=?", (int(user_id),)).fetchall()
+    by_type = {}
+    for item in grouped:
+        ext = Path(item["filename"]).suffix.lower() or "no_extension"
+        entry = by_type.setdefault(ext, {"count": 0, "bytes": 0, "downloads": 0})
+        entry["count"] += 1
+        entry["bytes"] += int(item["size"] or 0)
+        entry["downloads"] += int(item["downloads"] or 0)
+    return {"files": dict(files), "profile": dict(profile) if profile else {},
+            "account": dict(account) if account else {}, "by_type": by_type}
+
+
+def get_global_dashboard_stats():
+    with _connect() as db:
+        totals = db.execute("""SELECT COUNT(*) AS files, COUNT(DISTINCT owner_id) AS users,
+            COALESCE(SUM(size),0) AS bytes, COALESCE(SUM(downloads),0) AS downloads,
+            COALESCE(AVG(size),0) AS average_size FROM files""").fetchone()
+        plans = db.execute("SELECT plan, COUNT(*) AS users FROM user_accounts GROUP BY plan").fetchall()
+        rows = db.execute("SELECT filename,size,downloads FROM files").fetchall()
+        profiles = db.execute("SELECT COUNT(*) AS known_profiles FROM user_profiles").fetchone()
+    by_type = {}
+    for item in rows:
+        ext = Path(item["filename"]).suffix.lower() or "no_extension"
+        entry = by_type.setdefault(ext, {"count": 0, "bytes": 0, "downloads": 0})
+        entry["count"] += 1
+        entry["bytes"] += int(item["size"] or 0)
+        entry["downloads"] += int(item["downloads"] or 0)
+    return {"totals": dict(totals), "plans": [dict(row) for row in plans],
+            "known_profiles": int(profiles["known_profiles"]), "by_type": by_type}
+
+
+def list_admin_users(limit=30, search=None):
+    query = """SELECT a.user_id,a.plan,a.storage_limit,a.file_size_limit,a.file_count_limit,a.created_at,
+        p.username,p.first_name,p.last_name,p.language_code,p.is_premium,p.last_seen,
+        COUNT(f.token) AS file_count,COALESCE(SUM(f.size),0) AS used_bytes,
+        COALESCE(SUM(f.downloads),0) AS downloads
+        FROM user_accounts a LEFT JOIN user_profiles p ON p.user_id=a.user_id
+        LEFT JOIN files f ON f.owner_id=a.user_id"""
+    params = []
+    if search:
+        query += " WHERE CAST(a.user_id AS TEXT) LIKE ? OR p.username LIKE ? OR p.first_name LIKE ? OR p.last_name LIKE ?"
+        term = "%" + search.strip().lstrip("@") + "%"
+        params.extend([term, term, term, term])
+    query += " GROUP BY a.user_id,p.username,p.first_name,p.last_name,p.language_code,p.is_premium,p.last_seen ORDER BY a.created_at DESC LIMIT ?"
+    params.append(max(1, min(int(limit), 100)))
+    with _connect() as db:
+        rows = db.execute(query, tuple(params)).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_admin_user(user_id):
+    rows = list_admin_users(1, str(int(user_id)))
+    return rows[0] if rows and int(rows[0]["user_id"]) == int(user_id) else None
 
 
 def update_file_metadata(token, owner_id, filename, size):
