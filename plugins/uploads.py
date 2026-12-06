@@ -13,7 +13,7 @@ from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, Inli
 
 from config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
 from i18n import t
-from storage import add_file, count_user_files, get_setting
+from storage import add_file, count_user_files, get_setting, get_user_language
 
 PLUGIN_NAME = "Upload handler"
 log = logging.getLogger("filetolink.uploads")
@@ -61,7 +61,7 @@ async def receive_file(message: Message):
     try:
         media, original_name = get_media(message)
         if not media:
-            await message.answer("این نوع فایل پشتیبانی نمی‌شود.")
+            await message.answer(t(message.from_user.id, "unsupported"))
             return
         filename = safe_filename(original_name)
         if filename in {"image.jpg", "photo.jpg", "document", "video.mp4", "audio"}:
@@ -94,7 +94,7 @@ async def receive_file(message: Message):
         await message.answer(preview, reply_markup=keyboard)
     except Exception:
         log.exception("Incoming media handler failed")
-        await message.answer("❌ پردازش فایل با خطا مواجه شد. لطفاً دوباره امتحان کن.")
+        await message.answer("❌ File processing failed. Please try again." if get_user_language(message.from_user.id) == "en" else "❌ پردازش فایل با خطا مواجه شد. لطفاً دوباره امتحان کن.")
 
 
 @router.callback_query(F.data.startswith("upload:rename:"))
@@ -102,10 +102,10 @@ async def ask_rename(callback: CallbackQuery):
     pending_id = callback.data.rsplit(":", 1)[1]
     key = (callback.from_user.id, pending_id)
     if key not in _pending:
-        await callback.answer("درخواست منقضی شده است.", show_alert=True)
+        await callback.answer("This request has expired." if get_user_language(callback.from_user.id) == "en" else "درخواست منقضی شده است.", show_alert=True)
         return
     _rename_waiting[callback.from_user.id] = (pending_id, callback.message.message_id)
-    await callback.message.answer("✏️ نام جدید فایل را بفرست. پسوند فایل به‌صورت خودکار حفظ می‌شود.")
+    await callback.message.answer("✏️ Send the new file name. The extension will be preserved automatically." if get_user_language(callback.from_user.id) == "en" else "✏️ نام جدید فایل را بفرست. پسوند فایل به‌صورت خودکار حفظ می‌شود.")
     await callback.answer()
 
 
@@ -118,11 +118,11 @@ async def handle_rename_text(message: Message, bot: Bot):
     key = (message.from_user.id, pending_id)
     pending = _pending.get(key)
     if not pending:
-        await message.answer("درخواست تغییر نام منقضی شده؛ فایل را دوباره ارسال کن.")
+        await message.answer("This rename request expired. Please send the file again." if get_user_language(message.from_user.id) == "en" else "درخواست تغییر نام منقضی شده؛ فایل را دوباره ارسال کن.")
         return
     raw = (message.text or "").strip()
     if not raw or len(raw) > 160 or any(ch in raw for ch in "/\\\\") or raw.startswith("."):
-        await message.answer("نام معتبر نیست؛ حداکثر ۱۶۰ نویسه و بدون / یا \\\\ بفرست.")
+        await message.answer("Invalid name. Use up to 160 characters and do not include / or backslash." if get_user_language(message.from_user.id) == "en" else "نام معتبر نیست؛ حداکثر ۱۶۰ نویسه و بدون / یا \\\\ بفرست.")
         return
     old_ext = Path(pending[1]).suffix
     new_name = safe_filename(raw)
@@ -155,7 +155,7 @@ async def handle_rename_text(message: Message, bot: Bot):
 async def cancel_upload(callback: CallbackQuery):
     pending_id = callback.data.rsplit(":", 1)[1]
     _pending.pop((callback.from_user.id, pending_id), None)
-    await callback.message.edit_text("❌ آپلود لغو شد؛ فایلی روی سرور ذخیره نشد.")
+    await callback.message.edit_text("❌ Upload cancelled; no file was saved." if get_user_language(callback.from_user.id) == "en" else "❌ آپلود لغو شد؛ فایلی روی سرور ذخیره نشد.")
     await callback.answer()
 
 
@@ -164,7 +164,7 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
     pending_id = callback.data.rsplit(":", 1)[1]
     pending = _pending.pop((callback.from_user.id, pending_id), None)
     if not pending:
-        await callback.answer("درخواست منقضی شده؛ فایل را دوباره بفرست.", show_alert=True)
+        await callback.answer("This request expired. Please send the file again." if get_user_language(callback.from_user.id) == "en" else "درخواست منقضی شده؛ فایل را دوباره بفرست.", show_alert=True)
         return
     media, filename, expected_size, mime_type = pending[:4]
     max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
@@ -174,17 +174,17 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
     extension = Path(filename).suffix.lower()
     allowed = get_setting("allowed_extensions", "*")
     if allowed != "*" and extension not in {item for item in allowed.split(",") if item}:
-        await callback.answer("فرمت این فایل مجاز نیست.", show_alert=True)
+        await callback.answer("This file format is not allowed." if get_user_language(callback.from_user.id) == "en" else "فرمت این فایل مجاز نیست.", show_alert=True)
         return
     if not TELEGRAM_API_BASE and expected_size > 20 * 1024 * 1024:
-        await callback.answer("برای آپلود سروری فایل بالای ۲۰ مگابایت، Local Bot API لازم است.", show_alert=True)
+        await callback.answer("Local Bot API is required to upload files larger than 20 MB." if get_user_language(callback.from_user.id) == "en" else "برای آپلود سروری فایل بالای ۲۰ مگابایت، Local Bot API لازم است.", show_alert=True)
         return
     user_limit = int(get_setting("max_files_per_user", str(MAX_FILES_PER_USER)))
     if user_limit and count_user_files(callback.from_user.id) >= user_limit:
         await callback.answer(f"به سقف {user_limit} فایل رسیده‌ای.", show_alert=True)
         return
-    await callback.answer("آپلود شروع شد.")
-    status = await callback.message.edit_text("⏳ در حال دریافت فایل و ذخیره روی سرور...")
+    await callback.answer("Upload started." if get_user_language(callback.from_user.id) == "en" else "آپلود شروع شد.")
+    status = await callback.message.edit_text("⏳ Downloading and saving the file to the server..." if get_user_language(callback.from_user.id) == "en" else "⏳ در حال دریافت فایل و ذخیره روی سرور...")
     token = secrets.token_urlsafe(18)
     destination = STORAGE_DIR / token
     try:
@@ -219,7 +219,7 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
             return
         if not TELEGRAM_API_BASE and actual_size > 20 * 1024 * 1024:
             destination.unlink(missing_ok=True)
-            await status.edit_text("⚠️ محدودیت ۲۰ مگابایت Bot API ابری اجازه دریافت این فایل را نمی‌دهد.")
+            await status.edit_text("⚠️ Telegram cloud Bot API cannot download files larger than 20 MB." if get_user_language(callback.from_user.id) == "en" else "⚠️ محدودیت ۲۰ مگابایت Bot API ابری اجازه دریافت این فایل را نمی‌دهد.")
             return
         add_file(token, callback.from_user.id, filename, actual_size, mime_type)
         ttl = int(get_setting("file_ttl_seconds", "3600"))
@@ -247,9 +247,9 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
     except Exception:
         log.exception("Could not save incoming file")
         destination.unlink(missing_ok=True)
-        await status.edit_text("❌ ذخیره فایل ناموفق بود. لطفاً دوباره تلاش کن.")
+        await status.edit_text("❌ Could not save the file. Please try again." if get_user_language(callback.from_user.id) == "en" else "❌ ذخیره فایل ناموفق بود. لطفاً دوباره تلاش کن.")
 
 
 @router.message()
 async def unsupported(message: Message):
-    await message.answer("لطفاً یک فایل، عکس یا ویدئو ارسال کن. برای راهنما /help را بزن.")
+    await message.answer(t(message.from_user.id, "unsupported"))
