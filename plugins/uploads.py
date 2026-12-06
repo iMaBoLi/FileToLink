@@ -7,30 +7,24 @@ from urllib.parse import quote
 
 from aiogram import Bot, F, Router
 from aiogram.enums import ChatAction
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from config import (
-    MAX_FILE_SIZE,
-    MAX_FILE_SIZE_MB,
-    MAX_FILES_PER_USER,
-    TELEGRAM_API_BASE,
-    STORAGE_DIR,
-    get_base_url,
-)
-from storage import add_file, count_user_files, get_setting
+from config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
+from storage import add_file, count_user_files, create_short_link, get_setting
 
 PLUGIN_NAME = "Upload handler"
 log = logging.getLogger("filetolink.uploads")
 router = Router(name="uploads")
+_pending = {}
 
 
-def safe_filename(name: str) -> str:
+def safe_filename(name):
     name = Path(name or "file").name
     name = re.sub(r"[\\/\x00-\x1f]", "_", name).strip(" .")
     return (name or "file")[:180]
 
 
-def format_size(size: int) -> str:
+def format_size(size):
     if size >= 1024 ** 3:
         return f"{size / (1024 ** 3):.2f} GB"
     if size >= 1024 ** 2:
@@ -38,7 +32,7 @@ def format_size(size: int) -> str:
     return f"{size / 1024:.1f} KB"
 
 
-def get_media(message: Message):
+def get_media(message):
     if message.document:
         return message.document, message.document.file_name or "document"
     if message.video:
@@ -59,54 +53,77 @@ def get_media(message: Message):
 
 
 @router.message(F.document | F.video | F.audio | F.animation | F.photo | F.voice | F.video_note | F.sticker)
-async def receive_file(message: Message, bot: Bot):
+async def receive_file(message: Message):
     media, original_name = get_media(message)
     if not media:
         await message.answer("این نوع فایل پشتیبانی نمی‌شود.")
         return
+    filename = safe_filename(original_name)
     max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
-    max_size = max_size_mb * 1024 * 1024
     allowed = get_setting("allowed_extensions", "*")
-    extension = Path(original_name).suffix.lower()
+    extension = Path(filename).suffix.lower()
     if allowed != "*" and extension not in {item for item in allowed.split(",") if item}:
-        await message.answer(f"⛔ فرمت {extension or 'بدون پسوند'} در حال حاضر مجاز نیست.")
+        await message.answer(f"⛔ فرمت {extension or 'بدون پسوند'} مجاز نیست.")
         return
-    if media.file_size and media.file_size > max_size:
-        await message.answer(f"⛔ حجم فایل از سقف {max_size_mb} مگابایت بیشتره.")
+    if media.file_size and media.file_size > max_size_mb * 1024 * 1024:
+        await message.answer(f"⛔ حجم فایل از سقف {max_size_mb} مگابایت بیشتر است.")
         return
     if not TELEGRAM_API_BASE and media.file_size and media.file_size > 20 * 1024 * 1024:
-        await message.answer(
-            "⚠️ این فایل از محدودیت ۲۰ مگابایت Bot API ابری تلگرام بزرگ‌تره. "
-            "برای دریافتش باید Local Bot API Server راه‌اندازی و به ربات متصل بشه."
-        )
+        await message.answer("⚠️ برای دریافت فایل‌های بالای ۲۰ مگابایت باید Local Bot API متصل شود.")
         return
     if MAX_FILES_PER_USER and count_user_files(message.from_user.id) >= MAX_FILES_PER_USER:
         await message.answer(f"به سقف {MAX_FILES_PER_USER} فایل برای هر کاربر رسیده‌ای.")
         return
 
-    status = await message.answer("⏳ فایل دریافت شد؛ در حال ذخیره‌سازی...")
+    pending_id = secrets.token_urlsafe(8)
+    _pending[(message.from_user.id, pending_id)] = (media, filename, media.file_size or 0, getattr(media, "mime_type", None))
+    size_text = format_size(media.file_size) if media.file_size else "نامشخص"
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="✅ تأیید و آپلود روی سرور", callback_data=f"upload:yes:{pending_id}"),
+        InlineKeyboardButton(text="❌ لغو", callback_data=f"upload:no:{pending_id}")
+    ]])
+    await message.answer(
+        "📋 مشخصات فایل برای آپلود\n\n"
+        f"📄 نام: {filename}\n"
+        f"📦 حجم: {size_text}\n"
+        f"🧩 نوع: {getattr(media, 'mime_type', None) or extension or 'نامشخص'}\n"
+        f"⏳ مدت نگهداری: {get_setting('file_ttl_seconds', '3600')} ثانیه\n\n"
+        "فایل هنوز روی سرور ذخیره نشده است. برای ادامه تأیید کن.",
+        reply_markup=keyboard
+    )
+
+
+@router.callback_query(F.data.startswith("upload:no:"))
+async def cancel_upload(callback: CallbackQuery):
+    pending_id = callback.data.rsplit(":", 1)[1]
+    _pending.pop((callback.from_user.id, pending_id), None)
+    await callback.message.edit_text("❌ آپلود لغو شد؛ فایلی روی سرور ذخیره نشد.")
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("upload:yes:"))
+async def confirm_upload(callback: CallbackQuery, bot: Bot):
+    pending_id = callback.data.rsplit(":", 1)[1]
+    pending = _pending.pop((callback.from_user.id, pending_id), None)
+    if not pending:
+        await callback.answer("درخواست منقضی شده؛ فایل را دوباره بفرست.", show_alert=True)
+        return
+    media, filename, expected_size, mime_type = pending
+    await callback.answer("آپلود شروع شد.")
+    status = await callback.message.edit_text("⏳ در حال دریافت فایل و ذخیره روی سرور...")
     token = secrets.token_urlsafe(18)
-    filename = safe_filename(original_name)
     destination = STORAGE_DIR / token
-
     try:
-        await bot.send_chat_action(message.chat.id, ChatAction.TYPING)
+        await bot.send_chat_action(callback.from_user.id, ChatAction.TYPING)
         stop_progress = asyncio.Event()
-
         async def show_progress():
             previous = ""
-            total = media.file_size or 0
+            total = expected_size
             while not stop_progress.is_set():
                 current = destination.stat().st_size if destination.exists() else 0
                 percent = min(100, int(current * 100 / total)) if total else 0
-                filled = min(10, percent // 10)
-                bar = "▰" * filled + "▱" * (10 - filled)
-                text = (
-                    "🚀 در حال دریافت فایل...\n"
-                    f"{bar} {percent}%\n"
-                    f"📥 {format_size(current)}"
-                    + (f" از {format_size(total)}" if total else "")
-                )
+                bar = "▰" * min(10, percent // 10) + "▱" * (10 - min(10, percent // 10))
+                text = f"🚀 دریافت فایل...\n{bar} {percent}%\n📥 {format_size(current)}" + (f" از {format_size(total)}" if total else "")
                 if text != previous:
                     try:
                         await status.edit_text(text)
@@ -114,50 +131,46 @@ async def receive_file(message: Message, bot: Bot):
                     except Exception:
                         pass
                 await asyncio.sleep(1.2)
-
-        progress_task = asyncio.create_task(show_progress())
+        task = asyncio.create_task(show_progress())
         try:
             await bot.download(media, destination=destination)
         finally:
             stop_progress.set()
-            await progress_task
+            await task
         actual_size = destination.stat().st_size
+        max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
+        if actual_size > max_size_mb * 1024 * 1024:
+            destination.unlink(missing_ok=True)
+            await status.edit_text(f"⛔ حجم واقعی فایل از سقف {max_size_mb} مگابایت بیشتر است.")
+            return
         if not TELEGRAM_API_BASE and actual_size > 20 * 1024 * 1024:
             destination.unlink(missing_ok=True)
-            await status.edit_text(
-                "⚠️ فایل از سقف ۲۰ مگابایت Bot API ابری تلگرام بزرگ‌تره. "
-                "برای دریافت واقعی فایل‌های تا ۲۰۰ مگابایت باید Local Bot API Server روی سرور راه‌اندازی بشه."
-            )
+            await status.edit_text("⚠️ محدودیت ۲۰ مگابایت Bot API ابری اجازه دریافت این فایل را نمی‌دهد.")
             return
-
-        if actual_size > max_size:
-            destination.unlink(missing_ok=True)
-            await status.edit_text(f"⛔ حجم فایل از سقف {max_size_mb} مگابایت بیشتره.")
-            return
-
-        add_file(token, message.from_user.id, filename, actual_size, getattr(media, "mime_type", None))
+        add_file(token, callback.from_user.id, filename, actual_size, mime_type)
         base_url = get_base_url()
-        if not base_url:
+        ttl = int(get_setting("file_ttl_seconds", "3600"))
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🔗 لینک کوتاه رایگان", callback_data=f"short:create:{token}")],
+            [InlineKeyboardButton(text="🗜 فشرده‌سازی", callback_data=f"compress:{token}"),
+             InlineKeyboardButton(text="➕ افزودن به ZIP", callback_data=f"zip:add:{token}")],
+            [InlineKeyboardButton(text="💾 ذخیره در کانال پشتیبانی", callback_data=f"channel:save:{token}")]
+        ])
+        if base_url:
+            url = f"{base_url}/d/{token}/{quote(filename)}"
             await status.edit_text(
-                "✅ فایل ذخیره شد، اما دامنه عمومی تنظیم نشده است.\n"
-                "در Railway از Settings → Networking گزینه Generate Domain را بزن.\n"
-                f"شناسه فایل: {token}"
+                "✅ فایل روی سرور ذخیره شد.\n\n"
+                f"📄 نام: {filename}\n📦 حجم: {format_size(actual_size)}\n"
+                f"⏳ حذف خودکار در {ttl // 60} دقیقه\n"
+                f"🔗 لینک مستقیم:\n{url}\n\nشناسه: {token}",
+                reply_markup=keyboard
             )
-            return
-
-        url = f"{base_url}/d/{token}/{quote(filename)}"
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-            InlineKeyboardButton(text="🗜 فشرده‌سازی فایل", callback_data=f"compress:{token}"),
-            InlineKeyboardButton(text="➕ افزودن به ZIP", callback_data=f"zip:add:{token}")
-        ]])
-        await status.edit_text(
-            "✅ فایل آماده دانلود است!\n\n"
-            f"📄 نام: {filename}\n"
-            f"📦 حجم: {format_size(actual_size)}\n\n"
-            f"🔗 لینک مستقیم:\n{url}\n\n"
-            f"شناسه فایل: {token}",
-            reply_markup=keyboard
-        )
+        else:
+            await status.edit_text(
+                f"✅ فایل ذخیره شد.\n📄 {filename}\n📦 {format_size(actual_size)}\nشناسه: {token}\n"
+                "برای لینک مستقیم ابتدا دامنه عمومی Railway را فعال کن.",
+                reply_markup=keyboard
+            )
     except Exception:
         log.exception("Could not save incoming file")
         destination.unlink(missing_ok=True)
