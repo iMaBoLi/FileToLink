@@ -136,3 +136,20 @@ async def hello(message: Message):
 - `/setformats all` allows all file extensions.
 - `/setformats .pdf,.zip,.mp4,.jpg,.png` restricts uploads to the listed extensions.
 - The admin panel can change the configured per-file size to 200 MB, 500 MB, or 1 GB. Actual Telegram download limits still depend on whether a Local Bot API Server is configured.
+
+
+## Enable Telegram Local Bot API on Railway (files above 20 MB)
+
+The repository includes a separate Local Bot API service Dockerfile at `telegram-api/Dockerfile`. Deploy it as a second Railway service in the same project and environment:
+
+1. In Railway, add a new service from the same GitHub repository.
+2. In that service's Settings, set the Dockerfile path to `/telegram-api/Dockerfile` (or `telegram-api/Dockerfile` if the UI expects a repository-relative path).
+3. Add variables `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` using the values from `my.telegram.org`. Do not put these secrets in GitHub.
+4. Attach a Railway Volume to this API service at `/var/lib/telegram-bot-api`.
+5. Do not generate a public domain. The service is only needed over Railway private networking.
+6. Name the service `telegram-api` (or use its actual private domain in the next step), deploy it, and wait until its logs show the server is listening on port 8081.
+7. In the FileToLink service, set `TELEGRAM_API_BASE=http://telegram-api.railway.internal:8081` (replace the hostname if the API service has a different private domain), then deploy FileToLink.
+
+On the first FileToLink startup with `TELEGRAM_API_BASE` configured, the app calls Telegram's cloud `logOut` method once before connecting to the local API. A marker is stored in the existing FileToLink storage volume to prevent repeating this migration on later restarts. Keep the FileToLink storage volume attached. Do not run another instance of this bot against the cloud Bot API after migration.
+
+Telegram Local Bot API in `--local` mode removes the cloud download size limit and supports uploads up to 2000 MB. The FileToLink app's own configured limit still applies. The Local Bot API server is built from the official `tdlib/telegram-bot-api` source.
