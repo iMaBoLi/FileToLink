@@ -62,6 +62,4 @@ async def help_command(message: Message):
 
 @router.message(Command("plugins"))
 async def plugins_command(message: Message):
-    from plugins import LOADED_PLUGINS
-    names = "\n".join(f"• {name}" for name in LOADED_PLUGINS)
-    await message.answer(t(message.from_user.id, "plugins_active", names=names))
+    await message.answer(t(message.from_user.id, "plugin_list"))
