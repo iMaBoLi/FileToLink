@@ -6,7 +6,7 @@ from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 import uvicorn
 
-from config import BOT_TOKEN, HOST, PORT, TELEGRAM_API_BASE
+from config import BOT_TOKEN, HOST, PORT, STORAGE_DIR, TELEGRAM_API_BASE
 from plugins import load_plugins
 from storage import initialize_storage
 from web import web
@@ -25,6 +25,18 @@ async def main():
     initialize_storage()
 
     if TELEGRAM_API_BASE:
+        migration_marker = STORAGE_DIR / ".telegram_local_api_migrated"
+        if not migration_marker.exists():
+            logging.getLogger("filetolink").warning(
+                "Migrating bot from Telegram cloud Bot API to Local Bot API"
+            )
+            cloud_bot = Bot(BOT_TOKEN)
+            try:
+                await cloud_bot.log_out()
+            finally:
+                await cloud_bot.session.close()
+            migration_marker.write_text("completed", encoding="utf-8")
+
         session = AiohttpSession(
             api=TelegramAPIServer.from_base(TELEGRAM_API_BASE, is_local=True)
         )
