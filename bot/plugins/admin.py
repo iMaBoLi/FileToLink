@@ -8,7 +8,7 @@ from bot.storage import (
     delete_file, get_admin_stats, get_setting, get_subscription_request,
     set_setting, update_subscription_request,
 )
-from bot.advanced import set_account_plan, create_coupon, block_user, unblock_user
+from bot.advanced import set_account_plan, create_coupon, block_user, unblock_user, list_pending_reports, update_report_status
 
 PLUGIN_NAME = "Admin panel"
 router = Router(name="admin")
@@ -338,3 +338,31 @@ async def unblock_user_command(message: Message):
         await message.answer("استفاده: /unblockuser USER_ID")
         return
     await message.answer("کاربر آزاد شد." if unblock_user(int(parts[1])) else "کاربر مسدود نبود.")
+
+
+
+@router.message(Command("reports"))
+async def reports_command(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    rows = list_pending_reports()
+    if not rows:
+        await message.answer("گزارش در انتظار بررسی وجود ندارد.")
+        return
+    lines = ["گزارش‌های در انتظار بررسی:"]
+    for item in rows:
+        lines.append(f"#{item['id']} | فایل: {item['token']} | کاربر: {item['reporter_id']} | دلیل: {item['reason']}")
+    lines.append("برای تعیین وضعیت: /reportdone ID reviewed یا /reportdone ID rejected")
+    await message.answer("\n".join(lines))
+
+
+@router.message(Command("reportdone"))
+async def report_done_command(message: Message):
+    if not is_admin(message.from_user.id):
+        return
+    parts = (message.text or "").split()
+    if len(parts) != 3 or not parts[1].isdigit() or parts[2] not in {"reviewed", "rejected"}:
+        await message.answer("استفاده: /reportdone ID reviewed|rejected")
+        return
+    ok = update_report_status(int(parts[1]), parts[2])
+    await message.answer("وضعیت گزارش ثبت شد." if ok else "گزارش پیدا نشد.")
