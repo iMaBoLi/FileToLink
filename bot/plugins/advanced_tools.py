@@ -92,7 +92,7 @@ async def convert_file(message: Message):
     if not record or target not in {"jpg", "jpeg", "png", "webp", "mp4", "mp3"}:
         await message.answer(t(message.from_user.id, "convert_failed"))
         return
-    source = STORAGE_DIR / record["token"]
+    source = file_path(record["token"], record["filename"])
     output = STORAGE_DIR / (secrets.token_urlsafe(12) + "." + target)
     try:
         def run_conversion():
