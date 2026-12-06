@@ -1,5 +1,8 @@
 import asyncio
+import hashlib
 import logging
+import os
+import shutil
 import re
 import secrets
 from datetime import datetime
@@ -13,7 +16,7 @@ from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, Inli
 
 from bot.config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
 from bot.i18n import t
-from bot.storage import add_file, count_user_files, get_setting
+from bot.storage import add_file, count_user_files, get_setting, find_file_by_sha256, set_file_sha256
 from bot.advanced import account_can_upload, ensure_account, is_blocked, log_activity, rate_limit
 
 PLUGIN_NAME = "Upload handler"
@@ -221,7 +224,20 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
             destination.unlink(missing_ok=True)
             await status.edit_text("سهمیه فضای ذخیره‌سازی یا حجم مجاز پلن شما کافی نیست.")
             return
+        digest_state = hashlib.sha256()
+        with destination.open("rb") as saved:
+            for block in iter(lambda: saved.read(1024 * 1024), b""):
+                digest_state.update(block)
+        digest = digest_state.hexdigest()
+        duplicate_token = find_file_by_sha256(digest)
+        if duplicate_token and (STORAGE_DIR / duplicate_token).is_file():
+            destination.unlink(missing_ok=True)
+            try:
+                os.link(STORAGE_DIR / duplicate_token, destination)
+            except OSError:
+                shutil.copy2(STORAGE_DIR / duplicate_token, destination)
         add_file(token, callback.from_user.id, filename, actual_size, mime_type)
+        set_file_sha256(token, digest)
         log_activity(callback.from_user.id, "telegram_upload", f"{filename} ({actual_size} bytes)")
         ttl = int(get_setting("file_ttl_seconds", "3600"))
         base = get_base_url()
