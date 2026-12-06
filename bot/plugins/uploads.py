@@ -16,7 +16,7 @@ from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, Inli
 
 from bot.config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
 from bot.i18n import t
-from bot.storage import add_file, count_user_files, get_setting, find_file_by_sha256, set_file_sha256, set_file_metadata, file_path, upsert_user_profile
+from bot.storage import add_file, count_user_files, get_setting, find_file_by_sha256, set_file_sha256, set_file_metadata, file_path, upsert_user_profile, is_extension_allowed
 from bot.metadata import extract_metadata
 from bot.advanced import account_can_upload, ensure_account, is_blocked, log_activity, rate_limit, reward_referral_on_first_upload
 
@@ -159,8 +159,7 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
         await callback.answer(t(callback.from_user.id, "too_large", size=max_size_mb), show_alert=True)
         return
     extension = Path(filename).suffix.lower()
-    allowed = get_setting("allowed_extensions", "*")
-    if allowed != "*" and extension not in {item for item in allowed.split(",") if item}:
+    if not is_extension_allowed(filename):
         await callback.answer(t(callback.from_user.id, "format_not_allowed"), show_alert=True)
         return
     if not TELEGRAM_API_BASE and expected_size > 20 * 1024 * 1024:
