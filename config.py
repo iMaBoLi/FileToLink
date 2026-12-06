@@ -4,7 +4,12 @@ from pathlib import Path
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8000"))
-STORAGE_DIR = Path(os.getenv("STORAGE_DIR", "./storage"))
+# Railway injects RAILWAY_VOLUME_MOUNT_PATH when a Volume is attached.
+STORAGE_DIR = Path(
+    os.getenv("STORAGE_DIR")
+    or os.getenv("RAILWAY_VOLUME_MOUNT_PATH")
+    or "./storage"
+)
 DATABASE_PATH = STORAGE_DIR / "filetolink.sqlite3"
 MAX_FILE_SIZE_MB = max(1, int(os.getenv("MAX_FILE_SIZE_MB", "20")))
 MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024
