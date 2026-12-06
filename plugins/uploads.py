@@ -7,8 +7,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 from aiogram import Bot, F, Router
+from aiogram.dispatcher.event.bases import SkipHandler
 from aiogram.enums import ChatAction
-from aiogram.exceptions import SkipHandler
 from aiogram.types import CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from config import MAX_FILE_SIZE_MB, MAX_FILES_PER_USER, TELEGRAM_API_BASE, STORAGE_DIR, get_base_url
@@ -57,34 +57,38 @@ def get_media(message):
 
 @router.message(F.document | F.video | F.audio | F.animation | F.photo | F.voice | F.video_note | F.sticker)
 async def receive_file(message: Message):
-    media, original_name = get_media(message)
-    if not media:
-        await message.answer("این نوع فایل پشتیبانی نمی‌شود.")
-        return
-    filename = safe_filename(original_name)
-    if filename in {"image.jpg", "photo.jpg", "document", "video.mp4", "audio"}:
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        suffix = secrets.token_hex(2)
-        extension = Path(filename).suffix or ".bin"
-        prefix = "image" if message.photo else Path(filename).stem
-        filename = f"{prefix}_{stamp}_{suffix}{extension}"
-    extension = Path(filename).suffix.lower()
-    pending_id = secrets.token_urlsafe(8)
-    _pending[(message.from_user.id, pending_id)] = (media, filename, media.file_size or 0, getattr(media, "mime_type", None), message.chat.id, message.message_id)
-    size_text = format_size(media.file_size) if media.file_size else "نامشخص"
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="✅ تأیید و آپلود روی سرور", callback_data=f"upload:yes:{pending_id}"),
-        InlineKeyboardButton(text="❌ لغو", callback_data=f"upload:no:{pending_id}")
-    ], [InlineKeyboardButton(text="✏️ تغییر نام فایل", callback_data=f"upload:rename:{pending_id}")], [InlineKeyboardButton(text="📣 فقط ذخیره در کانال (بدون سرور)", callback_data=f"channel:direct:{pending_id}")]])
-    await message.answer(
-        "📋 مشخصات فایل برای آپلود\n\n"
-        f"📄 نام: {filename}\n"
-        f"📦 حجم: {size_text}\n"
-        f"🧩 نوع: {getattr(media, 'mime_type', None) or extension or 'نامشخص'}\n"
-        f"⏳ مدت نگهداری در حالت آپلود سرور: {int(get_setting('file_ttl_seconds', '3600')) // 60} دقیقه\n\n"
-        "فایل هنوز روی سرور ذخیره نشده است. برای ادامه تأیید کن.",
-        reply_markup=keyboard
-    )
+    try:
+        media, original_name = get_media(message)
+        if not media:
+            await message.answer("این نوع فایل پشتیبانی نمی‌شود.")
+            return
+        filename = safe_filename(original_name)
+        if filename in {"image.jpg", "photo.jpg", "document", "video.mp4", "audio"}:
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            suffix = secrets.token_hex(2)
+            extension = Path(filename).suffix or ".bin"
+            prefix = "image" if message.photo else Path(filename).stem
+            filename = f"{prefix}_{stamp}_{suffix}{extension}"
+        extension = Path(filename).suffix.lower()
+        pending_id = secrets.token_urlsafe(8)
+        _pending[(message.from_user.id, pending_id)] = (media, filename, media.file_size or 0, getattr(media, "mime_type", None), message.chat.id, message.message_id)
+        size_text = format_size(media.file_size) if media.file_size else "نامشخص"
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="✅ تأیید و آپلود روی سرور", callback_data=f"upload:yes:{pending_id}"),
+            InlineKeyboardButton(text="❌ لغو", callback_data=f"upload:no:{pending_id}")
+        ], [InlineKeyboardButton(text="✏️ تغییر نام فایل", callback_data=f"upload:rename:{pending_id}")], [InlineKeyboardButton(text="📣 فقط ذخیره در کانال (بدون سرور)", callback_data=f"channel:direct:{pending_id}")]])
+        await message.answer(
+            "📋 مشخصات فایل برای آپلود\n\n"
+            f"📄 نام: {filename}\n"
+            f"📦 حجم: {size_text}\n"
+            f"🧩 نوع: {getattr(media, 'mime_type', None) or extension or 'نامشخص'}\n"
+            f"⏳ مدت نگهداری در حالت آپلود سرور: {int(get_setting('file_ttl_seconds', '3600')) // 60} دقیقه\n\n"
+            "فایل هنوز روی سرور ذخیره نشده است. برای ادامه تأیید کن.",
+            reply_markup=keyboard
+        )
+    except Exception:
+        log.exception("Incoming media handler failed")
+        await message.answer("❌ پردازش فایل با خطا مواجه شد. لطفاً دوباره امتحان کن.")
 
 
 @router.callback_query(F.data.startswith("upload:rename:"))
@@ -97,6 +101,7 @@ async def ask_rename(callback: CallbackQuery):
     _rename_waiting[callback.from_user.id] = (pending_id, callback.message.message_id)
     await callback.message.answer("✏️ نام جدید فایل را بفرست. پسوند فایل به‌صورت خودکار حفظ می‌شود.")
     await callback.answer()
+
 
 @router.message(F.text)
 async def handle_rename_text(message: Message, bot: Bot):
@@ -138,6 +143,7 @@ async def handle_rename_text(message: Message, bot: Bot):
     ])
     await bot.edit_message_text(preview_text, chat_id=message.chat.id, message_id=preview_message_id, reply_markup=keyboard)
     await message.answer(f"✅ نام فایل تغییر کرد: {new_name}")
+
 
 @router.callback_query(F.data.startswith("upload:no:"))
 async def cancel_upload(callback: CallbackQuery):
@@ -200,10 +206,10 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
             stop_progress.set()
             await task
         actual_size = destination.stat().st_size
-        max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
-        if actual_size > max_size_mb * 1024 * 1024:
+        max_file_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
+        if actual_size > max_file_size_mb * 1024 * 1024:
             destination.unlink(missing_ok=True)
-            await status.edit_text(f"⛔ حجم واقعی فایل از سقف {max_size_mb} مگابایت بیشتر است.")
+            await status.edit_text(f"⛔ حجم واقعی فایل از سقف {max_file_size_mb} مگابایت بیشتر است.")
             return
         if not TELEGRAM_API_BASE and actual_size > 20 * 1024 * 1024:
             destination.unlink(missing_ok=True)
