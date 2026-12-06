@@ -1,11 +1,9 @@
 import re
-from urllib.parse import quote
 
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from config import get_base_url
 from storage import (
     delete_file, get_owned_file, list_user_files, rename_file, user_stats,
 )
@@ -45,12 +43,9 @@ async def my_files(message: Message):
     if not rows:
         await message.answer("هنوز فایلی آپلود نکردی.")
         return
-    base_url = get_base_url()
     lines = ["آخرین فایل‌های تو:"]
     for item in rows:
         lines.append(f"• {item['filename']} ({format_size(item['size'])})")
-        if base_url:
-            lines.append(f"{base_url}/d/{item['token']}/{quote(item['filename'])}")
     await message.answer("\n".join(lines), reply_markup=files_keyboard(rows))
 
 
