@@ -1,16 +1,13 @@
 import re
+from urllib.parse import quote
 
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
-from urllib.parse import quote
 
 from config import get_base_url
 from i18n import t
-
-from storage import (
-    delete_file, get_owned_file, list_user_files, rename_file, user_stats,
-)
+from storage import delete_file, get_owned_file, list_user_files, rename_file, user_stats
 
 PLUGIN_NAME = "File manager"
 router = Router(name="files")
@@ -37,7 +34,7 @@ def files_keyboard(rows):
             url = f"{base}/d/{item['token']}/{quote(item['filename'])}"
             buttons.append([InlineKeyboardButton(text=t(uid, "download_label"), url=url)])
         buttons.append([
-            InlineKeyboardButton(text=f"➕ ZIP: {item['filename'][:24]}", callback_data=f"zip:add:{item['token']}"),
+            InlineKeyboardButton(text=t(uid, "zip_add"), callback_data=f"zip:add:{item['token']}"),
             InlineKeyboardButton(text=t(uid, "delete"), callback_data=f"file:delete:{item['token']}")
         ])
     if rows:
@@ -48,11 +45,12 @@ def files_keyboard(rows):
 
 @router.message(Command("myfiles"))
 async def my_files(message: Message):
-    rows = list_user_files(message.from_user.id, 10)
+    uid = message.from_user.id
+    rows = list_user_files(uid, 10)
     if not rows:
-        await message.answer(t(message.from_user.id, "no_files"))
+        await message.answer(t(uid, "no_files"))
         return
-    lines = [t(message.from_user.id, "recent_files"), ""]
+    lines = [t(uid, "recent_files"), ""]
     base = get_base_url()
     for item in rows:
         lines.append(f"• {item['filename']} ({format_size(item['size'])})")
@@ -63,13 +61,9 @@ async def my_files(message: Message):
 
 @router.message(Command("stats"))
 async def stats(message: Message):
-    data = user_stats(message.from_user.id)
-    await message.answer(
-        t(message.from_user.id, "files_stats", count=data['count'], size=format_size(data['bytes']) if data['bytes'] else "0 KB", downloads=data['downloads'])
-        f"تعداد فایل‌ها: {data['count']}\n"
-        f"حجم کل: {format_size(data['bytes']) if data['bytes'] else '0 KB'}\n"
-        f"تعداد دانلودها: {data['downloads']}"
-    )
+    uid = message.from_user.id
+    data = user_stats(uid)
+    await message.answer(t(uid, "files_stats", count=data["count"], size=format_size(data["bytes"]) if data["bytes"] else "0 KB", downloads=data["downloads"]))
 
 
 @router.callback_query(F.data.startswith("file:info:"))
@@ -79,7 +73,8 @@ async def file_info_callback(callback):
     if not item:
         await callback.answer(t(callback.from_user.id, "file_not_found"), show_alert=True)
         return
-    await callback.message.answer(t(callback.from_user.id, "file_info", name=item["filename"], size=format_size(item["size"]), mime=item.get("mime_type") or "Unknown", downloads=item["downloads"], token=item["token"], created=item["created_at"]))    await callback.answer()
+    await callback.message.answer(t(callback.from_user.id, "file_info", name=item["filename"], size=format_size(item["size"]), mime=item.get("mime_type") or "Unknown", downloads=item["downloads"], token=item["token"], created=item["created_at"]))
+    await callback.answer()
 
 
 @router.callback_query(F.data.startswith("file:delete:"))
@@ -87,14 +82,15 @@ async def confirm_delete_file(callback):
     token = callback.data.rsplit(":", 1)[1]
     item = get_owned_file(token, callback.from_user.id)
     if not item:
-        await callback.answer("فایل پیدا نشد.", show_alert=True)
+        await callback.answer(t(callback.from_user.id, "file_not_found"), show_alert=True)
         return
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text=t(callback.from_user.id, "delete_confirm"), callback_data=f"file:delete_yes:{token}"),
         InlineKeyboardButton(text=t(callback.from_user.id, "delete_cancel"), callback_data="file:delete_no")
     ]])
-    await callback.message.answer(f"⚠️ فایل «{item['filename']}» حذف شود؟ لینک دانلود هم غیرفعال می‌شود.", reply_markup=keyboard)
+    await callback.message.answer(t(callback.from_user.id, "delete_ask", name=item["filename"]), reply_markup=keyboard)
     await callback.answer()
+
 
 @router.callback_query(F.data.startswith("file:delete_yes:"))
 async def delete_file_button(callback):
@@ -105,10 +101,12 @@ async def delete_file_button(callback):
         await callback.message.edit_text(t(callback.from_user.id, "delete_already"))
     await callback.answer()
 
+
 @router.callback_query(F.data == "file:delete_no")
 async def cancel_delete_file(callback):
     await callback.message.edit_text(t(callback.from_user.id, "delete_cancelled"))
     await callback.answer()
+
 
 @router.message(Command("delete"))
 async def remove_file(message: Message):
@@ -124,32 +122,30 @@ async def remove_file(message: Message):
 
 @router.message(Command("fileinfo"))
 async def file_info(message: Message):
+    uid = message.from_user.id
     parts = (message.text or "").split(maxsplit=1)
     if len(parts) != 2 or not valid_token(parts[1].strip()):
-        await message.answer(t(message.from_user.id, "fileinfo_usage"))
+        await message.answer(t(uid, "fileinfo_usage"))
         return
-    item = get_owned_file(parts[1].strip(), message.from_user.id)
+    item = get_owned_file(parts[1].strip(), uid)
     if not item:
-        await message.answer("فایلی با این شناسه در حساب تو پیدا نشد.")
+        await message.answer(t(uid, "delete_missing"))
         return
-    await message.answer(
-        f"جزئیات فایل 📄\n\nنام: {item['filename']}\nحجم: {format_size(item['size'])}\n"
-        f"نوع: {item.get('mime_type') or 'نامشخص'}\nدانلودها: {item['downloads']}\n"
-        f"زمان ثبت: {item['created_at']}\nشناسه: {item['token']}"
-    )
+    await message.answer(t(uid, "file_details", name=item["filename"], size=format_size(item["size"]), mime=item.get("mime_type") or "Unknown", downloads=item["downloads"], created=item["created_at"], token=item["token"]))
 
 
 @router.message(Command("rename"))
 async def rename(message: Message):
+    uid = message.from_user.id
     parts = (message.text or "").split(maxsplit=2)
     if len(parts) != 3 or not valid_token(parts[1].strip()):
-        await message.answer(t(message.from_user.id, "rename_usage"))
+        await message.answer(t(uid, "rename_usage"))
         return
     new_name = parts[2].strip()
     if not new_name or len(new_name) > 180 or any(ch in new_name for ch in "/\\"):
-        await message.answer(t(message.from_user.id, "rename_invalid"))
+        await message.answer(t(uid, "rename_invalid"))
         return
-    if not rename_file(parts[1].strip(), message.from_user.id, new_name):
-        await message.answer("فایلی با این شناسه در حساب تو پیدا نشد.")
+    if not rename_file(parts[1].strip(), uid, new_name):
+        await message.answer(t(uid, "rename_missing"))
         return
-    await message.answer(t(message.from_user.id, "rename_success"))
+    await message.answer(t(uid, "rename_success"))
