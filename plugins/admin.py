@@ -153,7 +153,9 @@ async def user_limit_menu(callback: CallbackQuery):
         [InlineKeyboardButton(text="نامحدود", callback_data="admin:setuserlimit:0"),
          InlineKeyboardButton(text="۵ فایل", callback_data="admin:setuserlimit:5")],
         [InlineKeyboardButton(text="۱۰ فایل", callback_data="admin:setuserlimit:10"),
-         InlineKeyboardButton(text="۲۵ فایل", callback_data="admin:setuserlimit:25")]
+         InlineKeyboardButton(text="۲۵ فایل", callback_data="admin:setuserlimit:25")],
+        [InlineKeyboardButton(text="۵۰ فایل", callback_data="admin:setuserlimit:50"),
+         InlineKeyboardButton(text="۱۰۰ فایل", callback_data="admin:setuserlimit:100")]
     ])
     await callback.message.answer(f"محدودیت فعلی: {current}\nمقدار دلخواه: /setuserlimit عدد", reply_markup=keyboard)
     await callback.answer()
