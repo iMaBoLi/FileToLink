@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import logging
 import os
 import subprocess
@@ -9,7 +10,7 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery
 
 from bot.config import STORAGE_DIR
-from bot.storage import get_owned_file, update_file_metadata
+from bot.storage import get_owned_file, update_file_metadata, set_file_sha256
 from bot.i18n import t
 
 PLUGIN_NAME = "File compression"
@@ -72,6 +73,11 @@ async def compress_file(callback: CallbackQuery):
             return
         os.replace(temporary, source)
         update_file_metadata(token, callback.from_user.id, new_name, new_size)
+        digest = hashlib.sha256()
+        with source.open("rb") as saved_file:
+            for block in iter(lambda: saved_file.read(1024 * 1024), b""):
+                digest.update(block)
+        set_file_sha256(token, digest.hexdigest())
         saved = (old_size - new_size) * 100 / old_size if old_size else 0
         await status.edit_text(t(callback.from_user.id, "compress_done", old=f"{old_size / (1024 * 1024):.2f}", new=f"{new_size / (1024 * 1024):.2f}", saved=f"{saved:.1f}", name=new_name))
     except FileNotFoundError:
