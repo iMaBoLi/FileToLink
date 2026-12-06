@@ -19,33 +19,32 @@ cd FileToLink
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
 ```
 
-مقدار BOT_TOKEN را در فایل .env قرار بده و برنامه را اجرا کن:
+توکن ربات را به‌عنوان متغیر محیطی BOT_TOKEN تنظیم کن و سپس اجرا کن:
 
 ```bash
-set -a
-source .env
-set +a
+export BOT_TOKEN='YOUR_BOT_TOKEN'
 python app.py
 ```
 
+نیازی به فایل .env یا کتابخانه dotenv نیست.
+
 ## دیپلوی در Railway
 1. ریپو را به Railway متصل کن.
-2. در Variables فقط BOT_TOKEN را تنظیم کن.
+2. در بخش Variables فقط BOT_TOKEN را با توکن جدید ربات اضافه کن.
 3. در Settings → Networking گزینه Generate Domain را بزن.
 4. یک Volume بساز و آن را روی مسیر /app/storage متصل کن.
 5. مقدار STORAGE_DIR را روی /app/storage قرار بده و سرویس را Deploy کن.
 
-برنامه دامنه را از RAILWAY_PUBLIC_DOMAIN می‌خواند.
+برنامه دامنه را از RAILWAY_PUBLIC_DOMAIN می‌خواند؛ نیازی به تنظیم دستی BASE_URL نیست.
 
-## متغیرهای محیطی
+## تنظیمات اختیاری
 
 | متغیر | پیش‌فرض | توضیح |
 |---|---|---|
-| BOT_TOKEN | ضروری | توکن BotFather |
-| BASE_URL | خالی | آدرس عمومی؛ در Railway معمولاً خودکار تشخیص داده می‌شود |
+| BOT_TOKEN | ضروری | توکن ربات تلگرام؛ فقط در متغیرهای محرمانه سرویس تنظیم شود |
+| BASE_URL | خالی | آدرس عمومی؛ در Railway خودکار تشخیص داده می‌شود |
 | HOST | 0.0.0.0 | آدرس اتصال وب‌سرور |
 | PORT | 8000 | پورت وب‌سرور؛ Railway مقدار مناسب را تنظیم می‌کند |
 | STORAGE_DIR | ./storage | مسیر ذخیره فایل و دیتابیس |
