@@ -74,13 +74,15 @@ async def compress_file(callback: CallbackQuery):
         os.replace(temporary, source)
         update_file_metadata(token, callback.from_user.id, new_name, new_size)
         saved = (old_size - new_size) * 100 / old_size if old_size else 0
-        await status.edit_text(
-            ("✨ Compression completed successfully!\n\n" if en else "✨ فشرده‌سازی با موفقیت انجام شد!\n\n")
-            f"📦 Previous size: {old_size / (1024 * 1024):.2f} MB\n" if en else f"📦 حجم قبلی: {old_size / (1024 * 1024):.2f} MB\n"
-            f"📉 New size: {new_size / (1024 * 1024):.2f} MB\n" if en else f"📉 حجم جدید: {new_size / (1024 * 1024):.2f} MB\n"
-            f"🚀 Size reduction: {saved:.1f}%\n" if en else f"🚀 کاهش حجم: {saved:.1f}%\n"
-            f"📄 File name: {new_name}" if en else f"📄 نام فایل: {new_name}"
-        )
+        result_lines = [
+            "✨ Compression completed successfully!" if en else "✨ فشرده‌سازی با موفقیت انجام شد!",
+            "",
+            (f"📦 Previous size: {old_size / (1024 * 1024):.2f} MB" if en else f"📦 حجم قبلی: {old_size / (1024 * 1024):.2f} MB"),
+            (f"📉 New size: {new_size / (1024 * 1024):.2f} MB" if en else f"📉 حجم جدید: {new_size / (1024 * 1024):.2f} MB"),
+            (f"🚀 Size reduction: {saved:.1f}%" if en else f"🚀 کاهش حجم: {saved:.1f}%"),
+            (f"📄 File name: {new_name}" if en else f"📄 نام فایل: {new_name}")
+        ]
+        await status.edit_text("\n".join(result_lines))
     except FileNotFoundError:
         temporary.unlink(missing_ok=True)
         await status.edit_text("⚠️ Compression tools are unavailable or this file type is unsupported." if en else "⚠️ ابزار فشرده‌سازی روی سرور نصب نیست یا فرمت فایل پشتیبانی نمی‌شه.")
