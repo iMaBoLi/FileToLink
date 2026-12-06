@@ -77,12 +77,12 @@ async def receive_file(message: Message):
         return
 
     pending_id = secrets.token_urlsafe(8)
-    _pending[(message.from_user.id, pending_id)] = (media, filename, media.file_size or 0, getattr(media, "mime_type", None))
+    _pending[(message.from_user.id, pending_id)] = (media, filename, media.file_size or 0, getattr(media, "mime_type", None), message.chat.id, message.message_id)
     size_text = format_size(media.file_size) if media.file_size else "نامشخص"
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="✅ تأیید و آپلود روی سرور", callback_data=f"upload:yes:{pending_id}"),
         InlineKeyboardButton(text="❌ لغو", callback_data=f"upload:no:{pending_id}")
-    ]])
+    ], [InlineKeyboardButton(text="📣 فقط ذخیره در کانال (بدون سرور)", callback_data=f"channel:direct:{pending_id}")]])
     await message.answer(
         "📋 مشخصات فایل برای آپلود\n\n"
         f"📄 نام: {filename}\n"
@@ -109,7 +109,7 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
     if not pending:
         await callback.answer("درخواست منقضی شده؛ فایل را دوباره بفرست.", show_alert=True)
         return
-    media, filename, expected_size, mime_type = pending
+    media, filename, expected_size, mime_type = pending[:4]
     await callback.answer("آپلود شروع شد.")
     status = await callback.message.edit_text("⏳ در حال دریافت فایل و ذخیره روی سرور...")
     token = secrets.token_urlsafe(18)
