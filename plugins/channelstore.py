@@ -24,8 +24,9 @@ async def save_to_channel(callback: CallbackQuery):
         return
     await callback.answer("در حال ارسال فایل به کانال...")
     try:
+        channel_id = int(SUPPORT_CHANNEL_ID) if SUPPORT_CHANNEL_ID.lstrip("-").isdigit() else SUPPORT_CHANNEL_ID
         sent = await callback.bot.send_document(
-            chat_id=SUPPORT_CHANNEL_ID,
+            chat_id=channel_id,
             document=FSInputFile(path, filename=record["filename"]),
             caption=f"📦 آرشیو FileToLink\nنام: {record['filename']}\nشناسه کاربر: {callback.from_user.id}"
         )
