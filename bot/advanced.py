@@ -96,7 +96,12 @@ def set_account_plan(user_id, plan, storage_limit, file_size_limit, file_count_l
 
 def set_file_options(token, owner_id, expires_at=None, password=None,
                      max_downloads=None, description=None, public_slug=None):
-    password_hash = hashlib.sha256(password.encode()).hexdigest() if password else None
+    if password:
+        salt = __import__("secrets").token_bytes(16)
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310000)
+        password_hash = "pbkdf2$" + salt.hex() + "$" + digest.hex()
+    else:
+        password_hash = None
     with _connect() as db:
         return db.execute("""UPDATE files SET expires_at=?, password_hash=?, max_downloads=?,
             description=?, public_slug=? WHERE token=? AND owner_id=?""",
@@ -108,6 +113,13 @@ def verify_file_password(record, password):
     expected = record.get("password_hash")
     if not expected:
         return True
+    if expected.startswith("pbkdf2$"):
+        try:
+            _, salt_hex, digest_hex = expected.split("$", 2)
+            actual = hashlib.pbkdf2_hmac("sha256", (password or "").encode(), bytes.fromhex(salt_hex), 310000).hex()
+            return hmac.compare_digest(digest_hex, actual)
+        except (ValueError, TypeError):
+            return False
     actual = hashlib.sha256((password or "").encode()).hexdigest()
     return hmac.compare_digest(expected, actual)
 
