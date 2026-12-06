@@ -79,12 +79,7 @@ async def file_info_callback(callback):
     if not item:
         await callback.answer(t(callback.from_user.id, "file_not_found"), show_alert=True)
         return
-    await callback.message.answer(
-        f"📄 {item['filename']}\nحجم: {format_size(item['size'])}\n"
-        f"نوع: {item.get('mime_type') or 'نامشخص'}\nدانلودها: {item['downloads']}\n"
-        f"شناسه: {item['token']}\nثبت: {item['created_at']}"
-    )
-    await callback.answer()
+    await callback.message.answer(t(callback.from_user.id, "file_info", name=item["filename"], size=format_size(item["size"]), mime=item.get("mime_type") or "Unknown", downloads=item["downloads"], token=item["token"], created=item["created_at"]))    await callback.answer()
 
 
 @router.callback_query(F.data.startswith("file:delete:"))
