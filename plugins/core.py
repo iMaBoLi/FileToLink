@@ -1,0 +1,47 @@
+from aiogram import Router
+from aiogram.filters import Command, CommandStart
+from aiogram.types import Message
+
+from config import MAX_FILE_SIZE_MB
+
+PLUGIN_NAME = "Core commands"
+router = Router(name="core")
+
+
+@router.message(CommandStart())
+async def start(message: Message):
+    await message.answer(
+        "سلام! به FileToLink خوش اومدی. 👋\n\n"
+        "هر فایل، عکس، ویدئو یا صوتی بفرستی، لینک دانلود مستقیم می‌گیری.\n\n"
+        f"حداکثر حجم هر فایل: {MAX_FILE_SIZE_MB} مگابایت\n\n"
+        "دستورها:\n"
+        "/myfiles - فهرست فایل‌های من\n"
+        "/stats - آمار فایل‌های من\n"
+        "/fileinfo TOKEN - جزئیات یک فایل\n"
+        "/rename TOKEN نام_جدید - تغییر نام فایل\n"
+        "/delete TOKEN - حذف فایل\n"
+        "/plugins - فهرست پلاگین‌های فعال\n"
+        "/help - راهنما"
+    )
+
+
+@router.message(Command("help"))
+async def help_command(message: Message):
+    await message.answer(
+        "راهنمای FileToLink\n\n"
+        "۱) فایل یا رسانه را برای ربات بفرست.\n"
+        "۲) لینک دانلود مستقیم دریافت می‌کنی.\n"
+        "۳) با /myfiles فایل‌های اخیرت را ببین.\n"
+        "۴) با /fileinfo TOKEN جزئیات فایل را ببین.\n"
+        "۵) با /rename TOKEN نام فایل را تغییر بده.\n"
+        "۶) با /delete TOKEN فایل را حذف کن.\n\n"
+        "هرکس لینک را داشته باشد می‌تواند فایل را دانلود کند."
+    )
+
+
+@router.message(Command("plugins"))
+async def plugins_command(message: Message):
+    from plugins import LOADED_PLUGINS
+
+    names = "\n".join(f"• {name}" for name in LOADED_PLUGINS) or "هیچ پلاگینی فعال نیست."
+    await message.answer(f"پلاگین‌های فعال:\n{names}")
