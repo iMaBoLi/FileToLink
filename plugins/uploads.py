@@ -73,7 +73,7 @@ async def receive_file(message: Message):
         extension = Path(filename).suffix.lower()
         pending_id = secrets.token_urlsafe(8)
         _pending[(message.from_user.id, pending_id)] = (media, filename, media.file_size or 0, getattr(media, "mime_type", None), message.chat.id, message.message_id)
-        size_text = format_size(media.file_size) if media.file_size else "نامشخص"
+        size_text = format_size(media.file_size) if media.file_size else t(message.from_user.id, "unknown")
         keyboard = InlineKeyboardMarkup(inline_keyboard=[[
             InlineKeyboardButton(text=t(message.from_user.id, "confirm_upload"), callback_data=f"upload:yes:{pending_id}"),
             InlineKeyboardButton(text=t(message.from_user.id, "cancel"), callback_data=f"upload:no:{pending_id}")
@@ -111,7 +111,7 @@ async def handle_rename_text(message: Message, bot: Bot):
         return
     raw = (message.text or "").strip()
     if not raw or len(raw) > 160 or any(ch in raw for ch in "/\\\\") or raw.startswith("."):
-        await message.answer("Invalid name. Use up to 160 characters and do not include / or backslash." if get_user_language(message.from_user.id) == "en" else "نام معتبر نیست؛ حداکثر ۱۶۰ نویسه و بدون / یا \\\\ بفرست.")
+        await message.answer(t(message.from_user.id, "invalid_filename"))
         return
     old_ext = Path(pending[1]).suffix
     new_name = safe_filename(raw)
@@ -120,7 +120,7 @@ async def handle_rename_text(message: Message, bot: Bot):
     elif Path(new_name).suffix.lower() != old_ext.lower() and old_ext:
         new_name = Path(new_name).stem + old_ext
     _pending[key] = (pending[0], new_name, *pending[2:])
-    size_text = format_size(pending[2]) if pending[2] else "نامشخص"
+    size_text = format_size(pending[2]) if pending[2] else t(message.from_user.id, "unknown")
     extension = Path(new_name).suffix.lower()
     preview_text = t(message.from_user.id, "upload_preview", name=new_name, size=size_text, mime=pending[3] or extension or "Unknown", minutes=int(get_setting("file_ttl_seconds", "3600")) // 60)
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -179,7 +179,7 @@ async def confirm_upload(callback: CallbackQuery, bot: Bot):
                 current = destination.stat().st_size if destination.exists() else 0
                 percent = min(100, int(current * 100 / total)) if total else 0
                 bar = "▰" * min(10, percent // 10) + "▱" * (10 - min(10, percent // 10))
-                text = f"🚀 دریافت فایل...\n{bar} {percent}%\n📥 {format_size(current)}" + (f" از {format_size(total)}" if total else "")
+                text = t(callback.from_user.id, "progress", bar=bar, percent=percent, current=format_size(current), total=(t(callback.from_user.id, "progress_total", total=format_size(total)) if total else ""))
                 if text != previous:
                     try:
                         await status.edit_text(text)
