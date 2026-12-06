@@ -216,5 +216,6 @@
   "coupon_already_used": "این کد تخفیف را قبلاً در حساب خود استفاده کرده‌ای.",
   "subscription_discount": "کد تخفیف اعمال‌شده: {percent}٪",
   "metadata_details": "مشخصات فنی: {details}",
-  "metadata_entries": "{count} فایل داخل آرشیو"
+  "metadata_entries": "{count} فایل داخل آرشیو",
+  "malware_blocked": "فایل ذخیره نشد؛ اسکن امنیتی آن آلوده بودن فایل را تشخیص داد یا سرویس اسکن در دسترس نبود."
 }
