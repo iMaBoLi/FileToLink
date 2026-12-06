@@ -15,7 +15,7 @@ from config import (
     STORAGE_DIR,
     get_base_url,
 )
-from storage import add_file, count_user_files
+from storage import add_file, count_user_files, get_setting
 
 PLUGIN_NAME = "Upload handler"
 log = logging.getLogger("filetolink.uploads")
@@ -62,8 +62,15 @@ async def receive_file(message: Message, bot: Bot):
     if not media:
         await message.answer("این نوع فایل پشتیبانی نمی‌شود.")
         return
-    if media.file_size and media.file_size > MAX_FILE_SIZE:
-        await message.answer(f"حجم فایل بیشتر از محدودیت {MAX_FILE_SIZE_MB} مگابایتی است.")
+    max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
+    max_size = max_size_mb * 1024 * 1024
+    allowed = get_setting("allowed_extensions", "*")
+    extension = Path(original_name).suffix.lower()
+    if allowed != "*" and extension not in {item for item in allowed.split(",") if item}:
+        await message.answer(f"⛔ فرمت {extension or 'بدون پسوند'} در حال حاضر مجاز نیست.")
+        return
+    if media.file_size and media.file_size > max_size:
+        await message.answer(f"⛔ حجم فایل از سقف {max_size_mb} مگابایت بیشتره.")
         return
     if MAX_FILES_PER_USER and count_user_files(message.from_user.id) >= MAX_FILES_PER_USER:
         await message.answer(f"به سقف {MAX_FILES_PER_USER} فایل برای هر کاربر رسیده‌ای.")
@@ -78,9 +85,9 @@ async def receive_file(message: Message, bot: Bot):
         await bot.send_chat_action(message.chat.id, ChatAction.TYPING)
         await bot.download(media, destination=destination)
         actual_size = destination.stat().st_size
-        if actual_size > MAX_FILE_SIZE:
+        if actual_size > max_size:
             destination.unlink(missing_ok=True)
-            await status.edit_text(f"حجم فایل بیشتر از محدودیت {MAX_FILE_SIZE_MB} مگابایتی است.")
+            await status.edit_text(f"⛔ حجم فایل از سقف {max_size_mb} مگابایت بیشتره.")
             return
 
         add_file(token, message.from_user.id, filename, actual_size, getattr(media, "mime_type", None))
