@@ -77,4 +77,8 @@ async def get_saved_file(message: Message):
     if not record:
         await message.answer("فایلی با این شناسه در آرشیو حساب تو پیدا نشد.")
         return
-    await message.answer_document(record["file_id"], caption=f"📦 {record['filename']}\n🆔 {parts[1].strip().upper()}")
+    if not SUPPORT_CHANNEL_ID or not record.get("message_id"):
+        await message.answer("کانال آرشیو در دسترس نیست.")
+        return
+    channel_id = int(SUPPORT_CHANNEL_ID) if SUPPORT_CHANNEL_ID.lstrip("-").isdigit() else SUPPORT_CHANNEL_ID
+    await message.bot.copy_message(chat_id=message.chat.id, from_chat_id=channel_id, message_id=record["message_id"])
