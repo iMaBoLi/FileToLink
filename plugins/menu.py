@@ -83,6 +83,15 @@ async def compress_help(callback: CallbackQuery):
     await callback.answer()
 
 
+@router.callback_query(F.data == "menu:channel")
+async def channel_help(callback: CallbackQuery):
+    await callback.message.answer("📣 آرشیو کانال پشتیبانی مستقل از لینک‌سازی است. زیر فایل آپلودشده «ذخیره در کانال پشتیبانی» را بزن؛ سپس با /getfile شناسه فایل را هر زمان خواستی دریافت کن.")
+    await callback.answer()
+
+@router.callback_query(F.data == "menu:short")
+async def short_help(callback: CallbackQuery):
+    await callback.message.answer("🔗 لینک کوتاه رایگان است. بعد از آپلود فایل، دکمه «لینک کوتاه رایگان» را بزن. لینک کوتاه تا زمان انقضای فایل فعال می‌ماند.")
+    await callback.answer()
 @router.callback_query(F.data == "menu:home")
 async def home(callback: CallbackQuery):
     from plugins.core import main_menu
