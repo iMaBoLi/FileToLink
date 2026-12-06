@@ -19,7 +19,7 @@ async def main():
     if not BOT_TOKEN:
         raise RuntimeError("BOT_TOKEN is required")
 
-    # Creates the storage directory and SQLite database automatically.
+    # Creates the file-storage directory and initializes SQLite or PostgreSQL automatically.
     initialize_storage()
 
     bot = Bot(BOT_TOKEN)
