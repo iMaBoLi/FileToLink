@@ -5,10 +5,10 @@ import zipfile
 from pathlib import Path
 
 from aiogram import F, Router
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import CallbackQuery, FSInputFile
 
 from config import MAX_FILE_SIZE_MB, STORAGE_DIR, get_base_url
-from storage import add_file, get_owned_file, update_file_metadata
+from storage import add_file, get_owned_file, get_setting
 
 PLUGIN_NAME = "ZIP archive tools"
 router = Router(name="ziptools")
@@ -67,12 +67,13 @@ async def make_zip(callback: CallbackQuery):
     status = await callback.message.answer(f"⏳ در حال ساخت ZIP از {len(records)} فایل...")
     archive_token = secrets.token_urlsafe(18)
     destination = STORAGE_DIR / archive_token
-    max_bytes = MAX_FILE_SIZE_MB * 1024 * 1024
+    max_size_mb = int(get_setting("max_file_size_mb", str(MAX_FILE_SIZE_MB)))
+    max_bytes = max_size_mb * 1024 * 1024
     try:
         def build_archive():
             total = sum(path.stat().st_size for path, _ in records)
             if total > max_bytes:
-                raise ValueError(f"حجم فایل‌های انتخابی بیش از سقف {MAX_FILE_SIZE_MB} مگابایت است.")
+                raise ValueError(f"حجم فایل‌های انتخابی بیش از سقف {max_size_mb} مگابایت است.")
             with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=True) as archive:
                 used_names = set()
                 for path, name in records:
@@ -98,7 +99,7 @@ async def make_zip(callback: CallbackQuery):
                 f"شناسه: {archive_token}"
             )
         else:
-            await callback.bot.send_document(callback.from_user.id, document=destination, caption="آرشیو ZIP آماده شد.")
+            await callback.bot.send_document(callback.from_user.id, document=FSInputFile(destination), caption="آرشیو ZIP آماده شد.")
             await status.edit_text(f"✅ ZIP ساخته شد و ارسال شد. شناسه: {archive_token}")
         _selected.pop(callback.from_user.id, None)
     except ValueError as exc:
