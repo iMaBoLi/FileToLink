@@ -13,6 +13,7 @@ from config import (
     MAX_FILE_SIZE,
     MAX_FILE_SIZE_MB,
     MAX_FILES_PER_USER,
+    TELEGRAM_API_BASE,
     STORAGE_DIR,
     get_base_url,
 )
@@ -115,7 +116,7 @@ async def receive_file(message: Message, bot: Bot):
             stop_progress.set()
             await progress_task
         actual_size = destination.stat().st_size
-        if actual_size > 20 * 1024 * 1024:
+        if not TELEGRAM_API_BASE and actual_size > 20 * 1024 * 1024:
             destination.unlink(missing_ok=True)
             await status.edit_text(
                 "⚠️ فایل از سقف ۲۰ مگابایت Bot API ابری تلگرام بزرگ‌تره. "
