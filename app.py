@@ -5,7 +5,7 @@ from aiogram import Bot, Dispatcher
 import uvicorn
 
 from config import BOT_TOKEN, HOST, PORT
-from handlers import router
+from plugins import load_plugins
 from storage import initialize_storage
 from web import web
 
@@ -19,10 +19,15 @@ async def main():
     if not BOT_TOKEN:
         raise RuntimeError("BOT_TOKEN is required")
 
+    # Creates the storage directory and SQLite database automatically.
     initialize_storage()
+
     bot = Bot(BOT_TOKEN)
     dp = Dispatcher()
-    dp.include_router(router)
+    active_plugins = load_plugins(dp)
+    logging.getLogger("filetolink").info(
+        "Started with %d plugins: %s", len(active_plugins), ", ".join(active_plugins)
+    )
 
     server = uvicorn.Server(
         uvicorn.Config(web, host=HOST, port=PORT, log_level="info")
