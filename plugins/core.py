@@ -21,7 +21,7 @@ async def start(message: Message):
     await message.answer(
         "✨ سلام! به FileToLink خوش اومدی. 👋\n\n"
         "هر فایل، عکس، ویدئو یا صوتی بفرستی، لینک دانلود مستقیم می‌گیری.\n\n"
-        f"سقف تنظیم‌شده: {MAX_FILE_SIZE_MB} مگابایت (دریافت بالای ۲۰ مگ نیازمند Local Bot API است)\n\n"
+        f"سقف تنظیم‌شده: {max_size_mb} مگابایت\n\n"
         "دستورها:\n"
         "/myfiles - فهرست فایل‌های من\n"
         "/stats - آمار فایل‌های من\n"
